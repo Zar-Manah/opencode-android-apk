@@ -10,12 +10,10 @@
     <string name="setup_files_granted">Storage access granted</string>
     <string name="setup_install_pending">Install built apps</string>
     <string name="setup_install_granted">App installs enabled</string>
-    <string name="setup_battery_pending">Unrestricted background battery</string>
-    <string name="setup_battery_granted">Unrestricted battery enabled</string>
     <string name="setup_notif_pending">Notifications</string>
     <string name="setup_notif_granted">Notifications enabled</string>
     <string name="setup_status_all_ready">All set · opening OpenCode…</string>
-    <string name="setup_status_summary">Storage: %1$s  ·  Installs: %2$s  ·  Battery: %3$s</string>
+    <string name="setup_status_summary">Storage: %1$s  ·  Installs: %2$s</string>
     <string name="setup_state_ok">OK</string>
     <string name="setup_state_pending">pending</string>
     <string name="setup_state_optional">optional</string>

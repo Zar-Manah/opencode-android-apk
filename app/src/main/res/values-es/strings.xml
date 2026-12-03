@@ -10,12 +10,10 @@
     <string name="setup_files_granted">Acceso a archivos activado</string>
     <string name="setup_install_pending">Instalar aplicaciones compiladas</string>
     <string name="setup_install_granted">Instalación de apps activada</string>
-    <string name="setup_battery_pending">Segundo plano sin ahorro de batería</string>
-    <string name="setup_battery_granted">Batería sin restricciones</string>
     <string name="setup_notif_pending">Notificaciones</string>
     <string name="setup_notif_granted">Notificaciones activadas</string>
     <string name="setup_status_all_ready">Todo listo · abriendo OpenCode…</string>
-    <string name="setup_status_summary">Archivos: %1$s  ·  Instalar: %2$s  ·  Batería: %3$s</string>
+    <string name="setup_status_summary">Archivos: %1$s  ·  Instalar: %2$s</string>
     <string name="setup_state_ok">OK</string>
     <string name="setup_state_pending">pendiente</string>
     <string name="setup_state_optional">opcional</string>

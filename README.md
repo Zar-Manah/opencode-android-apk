@@ -24,7 +24,7 @@ Transform your Android smartphone or tablet into a state-of-the-art AI software 
 
 1. **Download `opencode.apk`** from [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest).
 2. **Install** the APK on your Android device (Android 7.0+ / `arm64-v8a`).
-3. **Open the app** and grant **Storage access** (plus optional **Install built apps**, **Unrestricted background battery**, and **Notifications**).
+3. **Open the app** and grant **Storage access** (plus optional **Install built apps** and **Notifications**).
 4. **You're ready!** OpenCode automatically creates your initial project workspace and opens straight into Chat (in English or Spanish based on your device language). Works out of the box with free OpenCode models as well as custom API keys.
 
 > **Building from Source vs. Release APK:** Large pre-bundled assets and native libraries (`sdk/`, `gradle-cache/`, `toolchain/*.tar*`, `config/opencode-deps.tar.gz`, and `jniLibs/arm64-v8a/*.so`) exceed GitHub's 100 MB file limit and are excluded in `.gitignore`. Download `opencode.apk` from [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) for the complete 498 MB ready-to-install APK; running `./gradlew` from a `git clone` builds only the Android wrapper without those bundled tarballs.
@@ -115,10 +115,9 @@ When launching OpenCode for the first time, a streamlined setup screen guides yo
 │                       OpenCode                          │
 │ Storage access (/OpenCode)                  [  Allow  ] │
 │ Install built apps                          [  Allow  ] │
-│ Unrestricted background battery             [  Allow  ] │
 │ Notifications                               [  Allow  ] │
 │                                                         │
-│ Storage: OK  ·  Installs: optional  ·  Battery: optional│
+│ Storage: OK  ·  Installs: optional                      │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -126,9 +125,7 @@ When launching OpenCode for the first time, a streamlined setup screen guides yo
    Tap **Allow** to grant permission to manage all files. This allows OpenCode to read and write your workspace at `/storage/emulated/0/OpenCode`.
 2. **`Install built apps`** *(optional, required for `pc install`)*:
    Tap **Allow** to allow installing apps created by OpenCode.
-3. **`Unrestricted background battery`** *(optional, recommended)*:
-   Tap **Allow** so long background builds and tasks are not paused by battery saver.
-4. **`Notifications`** *(optional, recommended on Android 13+)*:
+3. **`Notifications`** *(optional, recommended on Android 13+)*:
    Tap **Allow** to keep the background engine status and `24/7` toggle visible.
 
 Once **Storage access** is granted, the engine starts in the background and OpenCode launches automatically (or tap **Enter OpenCode →** to continue right away), auto-creating your initial project workspace (`initial-project` / `proyecto-inicial`) and opening straight into Chat!

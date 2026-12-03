@@ -14,7 +14,6 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -65,15 +64,6 @@ public class SetupActivity extends Activity {
                 == PackageManager.PERMISSION_GRANTED;
         }
         return true;
-    }
-
-    static boolean batteryOk(Context c) {
-        try {
-            PowerManager pm = (PowerManager) c.getSystemService(POWER_SERVICE);
-            return pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName());
-        } catch (Exception ignored) {
-            return true;
-        }
     }
 
     private void openUnknownSources() {
@@ -131,19 +121,6 @@ public class SetupActivity extends Activity {
         }
     }
 
-    private void openBatterySettings() {
-        try {
-            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.parse("package:" + getPackageName())));
-            return;
-        } catch (Exception ignored) {}
-        try {
-            startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            return;
-        } catch (Exception ignored) {}
-        openAppDetails();
-    }
-
     private static GradientDrawable roundedBox(int fill, int stroke, int strokePx, float radiusPx) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
@@ -158,9 +135,6 @@ public class SetupActivity extends Activity {
     private Button installBtn;
     private TextView installText;
     private LinearLayout installCard;
-    private Button batteryBtn;
-    private TextView batteryText;
-    private LinearLayout batteryCard;
     private Button notifBtn;
     private TextView notifText;
     private LinearLayout notifCard;
@@ -240,12 +214,6 @@ public class SetupActivity extends Activity {
         installText = new TextView(this);
         installCard = makeCardRow(installBtn, installText, d);
         root.addView(installCard);
-
-        batteryBtn = mkActionButton(allowLabel, d);
-        batteryBtn.setOnClickListener(v -> openBatterySettings());
-        batteryText = new TextView(this);
-        batteryCard = makeCardRow(batteryBtn, batteryText, d);
-        root.addView(batteryCard);
 
         // Notification permission row (required for target 33+)
         if (Build.VERSION.SDK_INT >= 33) {
@@ -367,7 +335,6 @@ public class SetupActivity extends Activity {
         float d = getResources().getDisplayMetrics().density;
         boolean files = filesOk(this);
         boolean unknown = unknownOk(this);
-        boolean battery = batteryOk(this);
 
         // As soon as storage is granted, boot :4096 in background so entering OpenCode is instant
         if (files && !serverKicked) {
@@ -379,10 +346,6 @@ public class SetupActivity extends Activity {
             R.string.setup_files_granted, R.string.setup_files_pending, d);
         styleRow(installCard, installBtn, installText, unknown,
             R.string.setup_install_granted, R.string.setup_install_pending, d);
-        if (batteryBtn != null && batteryText != null) {
-            styleRow(batteryCard, batteryBtn, batteryText, battery,
-                R.string.setup_battery_granted, R.string.setup_battery_pending, d);
-        }
 
         boolean notifs = notificationsOk(this);
         if (notifBtn != null && notifText != null) {
@@ -392,7 +355,7 @@ public class SetupActivity extends Activity {
 
         boolean reqOk = files;
         if (status != null) {
-            if (reqOk && unknown && battery) {
+            if (reqOk && unknown && notifs) {
                 status.setTextColor(0xFFFAFAFA);
                 status.setText(R.string.setup_status_all_ready);
             } else {
@@ -401,7 +364,7 @@ public class SetupActivity extends Activity {
                 String optional = getString(R.string.setup_state_optional);
                 status.setTextColor(0xFF71717A);
                 status.setText(getString(R.string.setup_status_summary,
-                    files ? ok : pending, unknown ? ok : optional, battery ? ok : optional));
+                    files ? ok : pending, unknown ? ok : optional));
             }
         }
 
@@ -418,7 +381,7 @@ public class SetupActivity extends Activity {
             }
         }
 
-        if (reqOk && unknown && battery && notifs) {
+        if (reqOk && unknown && notifs) {
             handler.removeCallbacksAndMessages(null);
             handler.postDelayed(this::finishSetup, 180);
             return;
