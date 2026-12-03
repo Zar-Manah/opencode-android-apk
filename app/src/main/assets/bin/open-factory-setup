@@ -1,13 +1,13 @@
 #!/system/bin/sh
-# open-factory-setup: autonomous on-device toolchain verifier & setup.
+# open-factory-setup: autonomous on-device toolchain verifier & setup (W^X / nativeLibraryDir mode).
 set -u
 SELF_DIR=$(cd "$(dirname "$0")" && pwd)
-if [ -d "$SELF_DIR/../toolchain/usr" ]; then
+if [ -f "$SELF_DIR/../.oc-dispatch.tab" ] || [ -d "$SELF_DIR/../toolchain/usr" ]; then
   H=$(cd "$SELF_DIR/.." && pwd)
-elif [ -n "${HOME:-}" ] && [ -d "$HOME/toolchain/usr" ]; then
+elif [ -n "${HOME:-}" ] && { [ -f "$HOME/.oc-dispatch.tab" ] || [ -d "$HOME/toolchain/usr" ]; }; then
   H="$HOME"
 else
-  H="/data/user/0/a.opencode/files/server-home"
+  H="/data/user/0/com.zarmanah.opencode/files/server-home"
 fi
 export HOME="$H"
 TC="$H/toolchain"
@@ -15,80 +15,21 @@ SDK="$H/android-sdk"
 mkdir -p "$H/tmp" "$H/bin" "$TC/bin" "$H/.android" 2>/dev/null
 
 echo "== 1/4 Base toolchain =="
-if [ ! -x "$TC/usr/lib/jvm/java-21-openjdk/bin/java" ] && [ ! -x "$TC/usr/lib/jvm/java-21-openjdk/bin/java.real" ]; then
-  mkdir -p "$TC"
-  if [ -f "$H/toolchain-native.tar" ]; then
-    tar -xf "$H/toolchain-native.tar" -C "$TC" || { echo "ERROR extracting toolchain"; exit 1; }
-  else
-    echo "ERROR: toolchain not extracted yet"
-    exit 1
-  fi
+if [ -e "$TC/usr/lib/jvm/java-21-openjdk/bin/java" ] && [ -s "$H/.oc-dispatch.tab" ]; then
+  echo "Toolchain and native dispatcher present"
 else
-  echo "Toolchain present"
+  echo "ERROR: toolchain or .oc-dispatch.tab not initialized yet"
+  exit 1
 fi
-
-wrap_binary() {
-  bin_file="$1"
-  real_file="${bin_file}.real"
-  jhome="${2:-}"
-  lib_rel="${3:-usr/lib}"
-  if [ -f "$bin_file" ] && [ ! -f "$real_file" ]; then
-    mv "$bin_file" "$real_file"
-    chmod 755 "$real_file" 2>/dev/null
-    {
-      echo '#!/system/bin/sh'
-      echo 'export HOME="'"$H"'"'
-      if [ -n "$jhome" ]; then
-        echo 'export JAVA_HOME="'"$jhome"'"'
-      fi
-      if [ "$lib_rel" = "usr/lib/adb-libs" ]; then
-        echo 'export ANDROID_USER_HOME="'"$H"'/.android"'
-        echo 'export TMPDIR="'"$H"'/tmp"'
-        echo 'export ANDROID_ADB_SERVER_PORT="${ANDROID_ADB_SERVER_PORT:-15037}"'
-      fi
-      echo 'LD_LIBRARY_PATH="'"$TC/$lib_rel"'" exec "'"$real_file"'" "$@"'
-    } > "$bin_file"
-    chmod 755 "$bin_file" 2>/dev/null
-  fi
-}
-
-wrap_binary "$TC/usr/bin/git" "" "usr/lib"
-wrap_binary "$TC/usr/bin/aapt2" "" "usr/lib"
-wrap_binary "$TC/usr/bin/adb" "" "usr/lib/adb-libs"
-
-JDK_BIN="$TC/usr/lib/jvm/java-21-openjdk/bin"
-for b in java javac keytool jar; do
-  wrap_binary "$JDK_BIN/$b" "$TC/usr/lib/jvm/java-21-openjdk" "usr/lib"
-done
 
 EXT_WORK="${EXTERNAL_STORAGE:-/storage/emulated/0}/OpenCode"
 if [ -d "$EXT_WORK" ] || mkdir -p "$EXT_WORK" 2>/dev/null; then
   ln -sfn "$EXT_WORK" "$H/OpenCode" 2>/dev/null
 fi
 
-echo "== 2/4 Command-line tools and SDK =="
-for w in java javac keytool git aapt2 d8 apksigner adb; do
-  if [ -f "$H/bin/wrap/$w" ]; then
-    cp "$H/bin/wrap/$w" "$H/bin/$w" 2>/dev/null
-    chmod 755 "$H/bin/$w" 2>/dev/null
-    cp "$H/bin/wrap/$w" "$TC/bin/$w" 2>/dev/null
-    chmod 755 "$TC/bin/$w" 2>/dev/null
-  fi
-done
-
-if [ -f "$H/bin/gradle-oc" ]; then
-  cp "$H/bin/gradle-oc" "$TC/bin/gradle-oc" 2>/dev/null
-  chmod 755 "$TC/bin/gradle-oc" 2>/dev/null
-fi
-
-for ver in 35.0.0 34.0.0; do
-  BDIR="$SDK/build-tools/$ver"
-  if [ -d "$BDIR" ]; then
-    cp "$H/bin/wrap/d8" "$BDIR/d8" 2>/dev/null && chmod 755 "$BDIR/d8" 2>/dev/null
-    cp "$H/bin/wrap/apksigner" "$BDIR/apksigner" 2>/dev/null && chmod 755 "$BDIR/apksigner" 2>/dev/null
-    cp "$H/bin/wrap/aapt2" "$BDIR/aapt2" 2>/dev/null && chmod 755 "$BDIR/aapt2" 2>/dev/null
-  fi
-done
+echo "== 2/4 SDK and cache check =="
+ls "$SDK/platforms/android-35/android.jar" >/dev/null 2>&1 || { echo "FAIL platform-35"; exit 1; }
+ls "$SDK/build-tools/35.0.0/lib/d8.jar" >/dev/null 2>&1 || { echo "FAIL build-tools-35"; exit 1; }
 
 echo "== 3/4 Environment configuration =="
 XMX="-Xmx1536m"
@@ -126,10 +67,14 @@ cp "$MKSHRC" "$H/.profile" 2>/dev/null
 cp "$MKSHRC" "$H/.bashrc" 2>/dev/null
 
 echo "== 4/4 Toolchain verification =="
-"$H/bin/java" -version 2>&1 | head -1
-"$H/bin/git" --version 2>&1 | head -1
-"$H/bin/aapt2" version 2>&1 | head -1
-"$H/bin/adb" version 2>&1 | head -1
-ls "$SDK/platforms/android-35/android.jar" >/dev/null 2>&1 && echo "platform-35 OK" || echo "FAIL platform-35"
-ls "$SDK/build-tools/35.0.0/lib/d8.jar" >/dev/null 2>&1 && echo "build-tools-35 OK" || echo "FAIL build-tools-35"
+JAVA_OUT=$("$H/bin/java" -version 2>&1) || { echo "FAIL java: $JAVA_OUT"; exit 1; }
+echo "$JAVA_OUT" | head -1
+GIT_OUT=$("$H/bin/git" --version 2>&1) || { echo "FAIL git: $GIT_OUT"; exit 1; }
+echo "$GIT_OUT" | head -1
+AAPT_OUT=$("$H/bin/aapt2" version 2>&1) || { echo "FAIL aapt2: $AAPT_OUT"; exit 1; }
+echo "$AAPT_OUT" | head -1
+ADB_OUT=$("$H/bin/adb" version 2>&1) || { echo "FAIL adb: $ADB_OUT"; exit 1; }
+echo "$ADB_OUT" | head -1
+echo "platform-35 OK"
+echo "build-tools-35 OK"
 echo "Toolchain and SDK verified ($XMX)"

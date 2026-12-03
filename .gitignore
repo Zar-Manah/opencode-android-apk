@@ -6,9 +6,11 @@ build/
 local.properties
 .DS_Store
 
-# Large offline assets (pre-bundled in official GitHub Release standalone APK)
+# Large offline assets and native libraries (pre-bundled in official GitHub Release standalone APK)
 app/src/main/assets/gradle-cache/
 app/src/main/assets/sdk/
 app/src/main/assets/server/opencode
+app/src/main/assets/config/opencode-deps.tar.gz
 app/src/main/assets/toolchain/*.tar.gz
 app/src/main/assets/toolchain/*.tar
+app/src/main/jniLibs/arm64-v8a/*.so

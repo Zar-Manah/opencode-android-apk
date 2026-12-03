@@ -31,12 +31,20 @@ import android.widget.TextView;
 public class SetupActivity extends Activity {
 
     private static final int REQ_STORAGE = 101;
+    private static final int REQ_NOTIF = 102;
     private static final String PREF_SETUP_DONE = "setup_done";
 
     static boolean needed(Context c) {
-        if (!filesOk(c) || !unknownOk(c)) return true;
+        if (!filesOk(c)) return true;
+        if (!notificationsOk(c)) return true;
         return !c.getSharedPreferences("opencode_prefs", Context.MODE_PRIVATE)
             .getBoolean(PREF_SETUP_DONE, false);
+    }
+
+    static boolean notificationsOk(Context c) {
+        if (Build.VERSION.SDK_INT < 33) return true;
+        return c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+            == PackageManager.PERMISSION_GRANTED;
     }
 
     static boolean unknownOk(Context c) {
@@ -153,6 +161,9 @@ public class SetupActivity extends Activity {
     private Button batteryBtn;
     private TextView batteryText;
     private LinearLayout batteryCard;
+    private Button notifBtn;
+    private TextView notifText;
+    private LinearLayout notifCard;
     private TextView status;
     private Button continueBtn;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -236,6 +247,16 @@ public class SetupActivity extends Activity {
         batteryCard = makeCardRow(batteryBtn, batteryText, d);
         root.addView(batteryCard);
 
+        // Notification permission row (required for target 33+)
+        if (Build.VERSION.SDK_INT >= 33) {
+            notifBtn = mkActionButton(allowLabel, d);
+            notifBtn.setOnClickListener(v -> requestPermissions(
+                new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF));
+            notifText = new TextView(this);
+            notifCard = makeCardRow(notifBtn, notifText, d);
+            root.addView(notifCard);
+        }
+
         status = new TextView(this);
         status.setTextColor(0xFF71717A);
         status.setTextSize(13);
@@ -255,7 +276,7 @@ public class SetupActivity extends Activity {
     }
 
     private void finishSetup() {
-        if (launched || !filesOk(this) || !unknownOk(this)) return;
+        if (launched || !filesOk(this)) return;
         launched = true;
         alive = false;
         handler.removeCallbacksAndMessages(null);
@@ -363,9 +384,15 @@ public class SetupActivity extends Activity {
                 R.string.setup_battery_granted, R.string.setup_battery_pending, d);
         }
 
-        boolean reqOk = files && unknown;
+        boolean notifs = notificationsOk(this);
+        if (notifBtn != null && notifText != null) {
+            styleRow(notifCard, notifBtn, notifText, notifs,
+                R.string.setup_notif_granted, R.string.setup_notif_pending, d);
+        }
+
+        boolean reqOk = files;
         if (status != null) {
-            if (reqOk && battery) {
+            if (reqOk && unknown && battery) {
                 status.setTextColor(0xFFFAFAFA);
                 status.setText(R.string.setup_status_all_ready);
             } else {
@@ -374,7 +401,7 @@ public class SetupActivity extends Activity {
                 String optional = getString(R.string.setup_state_optional);
                 status.setTextColor(0xFF71717A);
                 status.setText(getString(R.string.setup_status_summary,
-                    files ? ok : pending, unknown ? ok : pending, battery ? ok : optional));
+                    files ? ok : pending, unknown ? ok : optional, battery ? ok : optional));
             }
         }
 
@@ -391,7 +418,7 @@ public class SetupActivity extends Activity {
             }
         }
 
-        if (reqOk && battery) {
+        if (reqOk && unknown && battery && notifs) {
             handler.removeCallbacksAndMessages(null);
             handler.postDelayed(this::finishSetup, 180);
             return;

@@ -7,7 +7,7 @@ const pathMod = "node:path";
 const fs = (typeof require === "function") ? require(fsMod) : await import(fsMod);
 const path = (typeof require === "function") ? require(pathMod) : await import(pathMod);
 
-const CANON = "/data/user/0/a.opencode/files/server-home";
+const CANON = "/data/user/0/com.zarmanah.opencode/files/server-home";
 function home() {
   const h = process.env.HOME;
   if (h) {

@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Environment;
 import android.os.IBinder;
@@ -28,8 +29,10 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
 /** OpenCode: Foreground service managing local server, fast asset seeding, and lifecycle. */
@@ -85,7 +88,11 @@ public class OpenCodeService extends Service {
         if (is24_7) {
             acquireWakeLock();
         }
-        startForeground(1, buildNotification());
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(1, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else {
+            startForeground(1, buildNotification());
+        }
     }
 
     private synchronized void acquireWakeLock() {
@@ -273,7 +280,7 @@ public class OpenCodeService extends Service {
             }
 
             // Boot :4096 IMMEDIATELY with zero heavy tar contention
-            setStatus(getString(R.string.boot_starting_server), 78);
+            setStatus(getString(R.string.boot_starting_server), 80);
             bootServer(cachedServerDir);
 
             // Fast loopback socket probe until :4096 binds (0.1ms per check, zero HTTP overhead)
@@ -286,13 +293,13 @@ public class OpenCodeService extends Service {
                 setStatus(getString(is24_7 ? R.string.boot_active_24_7 : R.string.boot_active), 100);
             }
 
-            // Wait for WebView first meaningful paint (or 8s fallback) BEFORE unpacking 626MB of SDK/Gradle tars
+            // Wait for WebView first paint (up to 3s fallback) BEFORE unpacking SDK/Gradle tars
             Thread factoryThread = new Thread(() -> {
                 long waitStart = System.currentTimeMillis();
-                while (!stopping && !uiFirstPaintReady && System.currentTimeMillis() - waitStart < 8000L) {
-                    try { Thread.sleep(150); } catch (InterruptedException ignored) { return; }
+                while (!stopping && !uiFirstPaintReady && System.currentTimeMillis() - waitStart < 3000L) {
+                    try { Thread.sleep(100); } catch (InterruptedException ignored) { return; }
                 }
-                try { Thread.sleep(1200); } catch (InterruptedException ignored) { return; }
+                try { Thread.sleep(250); } catch (InterruptedException ignored) { return; }
                 synchronized (factoryLock) {
                     ensureFactory();
                 }
@@ -300,7 +307,7 @@ public class OpenCodeService extends Service {
                     setStatus(getString(is24_7 ? R.string.boot_active_24_7 : R.string.boot_active), 100);
                 }
             }, "OpenCode-FactoryBG");
-            factoryThread.setPriority(Thread.MIN_PRIORITY);
+            factoryThread.setPriority(Thread.NORM_PRIORITY - 1);
             factoryThread.start();
         } catch (Exception e) {
             Log.e(TAG, "Initialization failed", e);
@@ -309,61 +316,177 @@ public class OpenCodeService extends Service {
         }
     }
 
+    private File nativeDir() {
+        return new File(getApplicationInfo().nativeLibraryDir);
+    }
+
     private void ensureSymlink(File target, File link) {
         try {
+            File p = link.getParentFile();
+            if (p != null && !p.exists()) p.mkdirs();
             if (link.exists() || CompatUtils.isSymbolicLink(link)) {
                 link.delete();
             }
             Os.symlink(target.getAbsolutePath(), link.getAbsolutePath());
         } catch (Exception e) {
-            try {
-                Runtime.getRuntime().exec(new String[]{"/system/bin/ln", "-sfn",
-                    target.getAbsolutePath(), link.getAbsolutePath()}).waitFor();
-            } catch (Exception ignored) {}
+            Log.w(TAG, "symlink failed " + link + ": " + e.getMessage());
         }
     }
 
-    private void wrapToolchainDirect(File tc, File home) {
-        try {
-            String homePath = home.getAbsolutePath();
-            File usrBin = new File(tc, "usr/bin");
-            wrapDirectBinary(new File(usrBin, "git"), homePath, "usr/bin/git.real", null, "usr/lib");
-            wrapDirectBinary(new File(usrBin, "aapt2"), homePath, "usr/bin/aapt2.real", null, "usr/lib");
-            wrapDirectBinary(new File(usrBin, "adb"), homePath, "usr/bin/adb.real", null, "usr/lib/adb-libs");
-            File jvmBin = new File(tc, "usr/lib/jvm/java-21-openjdk/bin");
-            for (String b : new String[]{"java", "javac", "keytool", "jar"}) {
-                wrapDirectBinary(new File(jvmBin, b), homePath, "usr/lib/jvm/java-21-openjdk/bin/" + b + ".real",
-                    homePath + "/toolchain/usr/lib/jvm/java-21-openjdk", "usr/lib");
+    private void ensureToolSymlinks(File home) {
+        File wrapBin = new File(nativeDir(), "liboc_wrap.so");
+        if (!wrapBin.exists()) return;
+        File homeBin = new File(home, "bin");
+        if (!homeBin.exists()) homeBin.mkdirs();
+        File tcBin = new File(home, "toolchain/bin");
+        if (!tcBin.exists()) tcBin.mkdirs();
+
+        for (String name : new String[]{
+            "pc", "rg", "open-factory-setup", "gradle-oc", "iconos",
+            "java", "javac", "keytool", "git", "aapt2", "d8", "apksigner", "adb", "opencode"
+        }) {
+            ensureSymlink(wrapBin, new File(homeBin, name));
+        }
+        for (String name : new String[]{
+            "gradle-oc", "iconos", "opencode-maintenance",
+            "java", "javac", "keytool", "git", "aapt2", "d8", "apksigner", "adb"
+        }) {
+            ensureSymlink(wrapBin, new File(tcBin, name));
+        }
+    }
+
+    private void linkToolchainNative(File tc, File home) {
+        File nDir = nativeDir();
+        File wrapBin = new File(nDir, "liboc_wrap.so");
+        try (BufferedReader br = new BufferedReader(
+            new InputStreamReader(getAssets().open("toolchain/elf-symlinks.txt"), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.isEmpty()) continue;
+                String[] parts = line.split("\t", -1);
+                if (parts.length < 3) continue;
+                String origRel = parts[0];
+                String jniName = parts[1];
+                String kind = parts[2];
+                File link = new File(tc, origRel);
+                File target = "L".equals(kind) ? new File(nDir, jniName) : wrapBin;
+                ensureSymlink(target, link);
             }
         } catch (Exception e) {
-            Log.e(TAG, "wrapToolchainDirect failed", e);
+            Log.e(TAG, "linkToolchainNative elf-symlinks failed", e);
+        }
+
+        File tcScripts = new File(home, ".oc-scripts/tc");
+        if (!tcScripts.exists()) tcScripts.mkdirs();
+        try (BufferedReader br = new BufferedReader(
+            new InputStreamReader(getAssets().open("toolchain/script-wraps.txt"), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.isEmpty()) continue;
+                String[] parts = line.split("\t", -1);
+                if (parts.length < 2) continue;
+                String tarRel = parts[0];
+                String base = parts[1];
+                File orig = new File(tc, tarRel);
+                if (!"apksigner".equals(base) && orig.exists() && !CompatUtils.isSymbolicLink(orig)) {
+                    byte[] data = fileBytes(orig);
+                    if (data != null) {
+                        File dstScript = new File(tcScripts, base);
+                        try (FileOutputStream fos = new FileOutputStream(dstScript)) {
+                            fos.write(data);
+                        }
+                        chmod(dstScript, 0644);
+                    }
+                    orig.delete();
+                }
+                ensureSymlink(wrapBin, orig);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "linkToolchainNative script-wraps failed", e);
         }
     }
 
-    private void wrapDirectBinary(File bin, String homePath, String relReal, String javaHome, String relLibDir) {
-        try {
-            if (!bin.exists()) return;
-            File real = new File(homePath, "toolchain/" + relReal);
-            if (!real.exists()) {
-                bin.renameTo(real);
-                chmod(real, 0755);
+    private void writeDispatchTable(File home) {
+        StringBuilder sb = new StringBuilder();
+        Set<String> seenBase = new HashSet<>();
+        for (String s : new String[]{
+            "pc", "gradle-oc", "iconos", "open-factory-setup", "d8", "apksigner", "opencode-maintenance"
+        }) {
+            sb.append(s).append("\tS\t.oc-scripts/").append(s).append("\tsh\n");
+            seenBase.add(s);
+        }
+        sb.append("rg\tE\tliboc_rg.so\tplain\n");
+        seenBase.add("rg");
+        sb.append("opencode\tM\tliboc_opencode.so\tmusl\n");
+        seenBase.add("opencode");
+
+        String gitJni = null;
+        String tsetJni = null;
+        try (BufferedReader br = new BufferedReader(
+            new InputStreamReader(getAssets().open("toolchain/elf-symlinks.txt"), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.isEmpty()) continue;
+                String[] parts = line.split("\t", -1);
+                if (parts.length < 3) continue;
+                String origRel = parts[0];
+                String jniName = parts[1];
+                String kind = parts[2];
+                String extra = parts.length > 3 ? parts[3] : "";
+                if ("L".equals(kind)) continue;
+                String base = new File(origRel).getName();
+                if ("git".equals(base) && "usr/bin/git".equals(origRel)) gitJni = jniName;
+                if ("tset".equals(base) && "usr/bin/tset".equals(origRel)) tsetJni = jniName;
+
+                sb.append("toolchain/").append(origRel).append('\t')
+                    .append(kind).append('\t').append(jniName).append('\t').append(extra).append('\n');
+                if (seenBase.add(base)) {
+                    sb.append(base).append('\t')
+                        .append(kind).append('\t').append(jniName).append('\t').append(extra).append('\n');
+                }
             }
-            StringBuilder sb = new StringBuilder();
-            sb.append("#!/system/bin/sh\n");
-            sb.append("export HOME=\"").append(homePath).append("\"\n");
-            if (javaHome != null) {
-                sb.append("export JAVA_HOME=\"").append(javaHome).append("\"\n");
+        } catch (Exception e) {
+            Log.e(TAG, "writeDispatchTable elf read failed", e);
+        }
+
+        if (gitJni != null) {
+            for (String alias : new String[]{"git-receive-pack", "git-upload-pack", "git-upload-archive"}) {
+                sb.append("toolchain/usr/bin/").append(alias).append("\tE\t").append(gitJni).append("\tgit\n");
+                if (seenBase.add(alias)) {
+                    sb.append(alias).append("\tE\t").append(gitJni).append("\tgit\n");
+                }
             }
-            if ("usr/lib/adb-libs".equals(relLibDir)) {
-                sb.append("export ANDROID_USER_HOME=\"").append(homePath).append("/.android\"\n");
-                sb.append("export TMPDIR=\"").append(homePath).append("/tmp\"\n");
-                sb.append("export ANDROID_ADB_SERVER_PORT=\"${ANDROID_ADB_SERVER_PORT:-15037}\"\n");
+        }
+        if (tsetJni != null) {
+            sb.append("toolchain/usr/bin/reset\tE\t").append(tsetJni).append("\tuclib\n");
+            if (seenBase.add("reset")) {
+                sb.append("reset\tE\t").append(tsetJni).append("\tuclib\n");
             }
-            sb.append("LD_LIBRARY_PATH=\"").append(homePath).append("/toolchain/").append(relLibDir).append("\" exec \"")
-              .append(real.getAbsolutePath()).append("\" \"$@\"\n");
-            writeTextIfChanged(bin, sb.toString());
-            chmod(bin, 0755);
-        } catch (Exception ignored) {}
+        }
+
+        try (BufferedReader br = new BufferedReader(
+            new InputStreamReader(getAssets().open("toolchain/script-wraps.txt"), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.isEmpty()) continue;
+                String[] parts = line.split("\t", -1);
+                if (parts.length < 2) continue;
+                String tarRel = parts[0];
+                String base = parts[1];
+                if ("apksigner".equals(base)) {
+                    sb.append("toolchain/").append(tarRel).append("\tS\t.oc-scripts/apksigner\tsh\n");
+                } else {
+                    sb.append("toolchain/").append(tarRel).append("\tS\t.oc-scripts/tc/").append(base).append("\tsh\n");
+                    if (seenBase.add(base)) {
+                        sb.append(base).append("\tS\t.oc-scripts/tc/").append(base).append("\tsh\n");
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "writeDispatchTable script read failed", e);
+        }
+
+        writeTextIfChanged(new File(home, ".oc-dispatch.tab"), sb.toString());
     }
 
     private void ensureFactory() {
@@ -372,6 +495,7 @@ public class OpenCodeService extends Service {
             File tc = new File(home, "toolchain");
             File sdk = new File(home, "android-sdk");
             File gradleModules = new File(home, ".gradle/caches/modules-2");
+            File wrapBin = new File(nativeDir(), "liboc_wrap.so");
 
             File factoryVerFile = new File(home, ".factory-version");
             String wantVer = String.valueOf(BuildConfig.VERSION_CODE);
@@ -381,22 +505,19 @@ public class OpenCodeService extends Service {
             File gFiles = new File(gradleModules, "files-2.1");
 
             boolean sameVer = wantVer.equals(readMarker(factoryVerFile));
-            if (sameVer && tcJava.canExecute() && plat.exists() && d8Jar.exists() && gFiles.exists()) {
+            if (sameVer && CompatUtils.isSymbolicLink(tcJava) && tcJava.exists()
+                && plat.exists() && d8Jar.exists() && gFiles.exists()) {
                 factoryReady = true;
                 return;
             }
 
             setStatus(getString(R.string.boot_install_tc), 45);
             File tcMarker = new File(home, ".toolchain-version");
-            if (!wantVer.equals(readMarker(tcMarker)) || !tcJava.canExecute()) {
+            if (!wantVer.equals(readMarker(tcMarker)) || !CompatUtils.isSymbolicLink(tcJava) || !tcJava.exists()) {
                 extractTarAsset("toolchain/toolchain-native.tar", "toolchain/toolchain-native.tar.gz", tc, 45, 70);
-                wrapToolchainDirect(tc, home);
-                chmod(new File(tc, "usr/bin/aapt2"), 0755);
-                chmod(new File(tc, "usr/bin/git"), 0755);
-                chmod(new File(tc, "usr/bin/adb"), 0755);
-                chmod(new File(tc, "usr/bin/less"), 0755);
-                chmod(new File(tc, "usr/bin/wcurl"), 0755);
-                chmod(new File(tc, "usr/lib/jvm/java-21-openjdk/lib/jspawnhelper"), 0755);
+                linkToolchainNative(tc, home);
+                ensureToolSymlinks(home);
+                writeDispatchTable(home);
                 writeMarker(tcMarker, wantVer);
             }
 
@@ -406,11 +527,11 @@ public class OpenCodeService extends Service {
                 extractTarAsset("sdk/sdk-native.tar", "sdk/sdk-native.tar.gz", sdk, 72, 82);
                 for (String ver : new String[]{"35.0.0", "34.0.0"}) {
                     File bdir = new File(sdk, "build-tools/" + ver);
-                    for (String tool : new String[]{"d8", "apksigner", "aapt2", "aapt", "aidl", "zipalign", "dexdump", "split-select", "llvm-rs-cc", "bcc_compat", "lld"}) {
-                        chmod(new File(bdir, tool), 0755);
+                    for (String tool : new String[]{"d8", "apksigner", "aapt2"}) {
+                        ensureSymlink(wrapBin, new File(bdir, tool));
                     }
-                    chmod(new File(bdir, "lld-bin/lld"), 0755);
                 }
+                ensureSymlink(wrapBin, new File(sdk, "platform-tools/adb"));
                 writeMarker(sdkMarker, wantVer);
             }
 
@@ -421,8 +542,8 @@ public class OpenCodeService extends Service {
                 writeMarker(gcMarker, wantVer);
             }
 
-            // Finalize factory verification via open-factory-setup
-            File script = new File(home, "bin/open-factory-setup");
+            // Finalize factory verification via open-factory-setup (data script invoked with sh)
+            File script = new File(home, ".oc-scripts/open-factory-setup");
             if (script.exists()) {
                 setStatus(getString(R.string.boot_verify_tc), 97);
                 File log = new File(home, "factory-setup.log");
@@ -446,7 +567,7 @@ public class OpenCodeService extends Service {
                 Log.i(TAG, "factory setup exit=" + exit);
             }
 
-            if (tcJava.canExecute() && plat.exists() && d8Jar.exists()) {
+            if (CompatUtils.isSymbolicLink(tcJava) && tcJava.exists() && plat.exists() && d8Jar.exists()) {
                 writeMarker(factoryVerFile, wantVer);
                 writeMarker(new File(home, ".factory-ready"), "ok");
                 factoryReady = true;
@@ -497,11 +618,12 @@ public class OpenCodeService extends Service {
                 ensureSymlink(work, new File(home, "OpenCode"));
             }
 
+            File nDir = nativeDir();
             List<String> cmd = new ArrayList<>();
-            cmd.add(new File(dir, "ld-musl-aarch64.so.1").getAbsolutePath());
+            cmd.add(new File(nDir, "liboc_musl.so").getAbsolutePath());
             cmd.add("--library-path");
             cmd.add(dir.getAbsolutePath());
-            cmd.add(new File(dir, "opencode").getAbsolutePath());
+            cmd.add(new File(nDir, "liboc_opencode.so").getAbsolutePath());
             cmd.add("web");
             cmd.add("--port");
             cmd.add(String.valueOf(PORT));
@@ -513,6 +635,9 @@ public class OpenCodeService extends Service {
             Map<String, String> env = pb.environment();
             env.put("HOME", home.getAbsolutePath());
             env.remove("LD_LIBRARY_PATH");
+            env.remove("LD_PRELOAD");
+            env.remove("OC_PROC_EXE");
+            env.remove("OC_JAVA_HOME");
             env.put("OPENCODE_BRIDGE_TOKEN", DeviceBridgeService.getToken(this));
             env.put("OPENCODE_GRADLE_XMX", optimalGradleXmx());
             env.put("OPENCODE_D8_XMX", optimalD8Xmx());
@@ -573,67 +698,39 @@ public class OpenCodeService extends Service {
     private File installServer() throws Exception {
         File dir = new File(getFilesDir(), "server");
         if (!dir.exists()) dir.mkdirs();
-        File bin = new File(dir, "opencode");
-        File loader = new File(dir, "ld-musl-aarch64.so.1");
+        File nDir = nativeDir();
+        File muslBin = new File(nDir, "liboc_musl.so");
+        File opencodeBin = new File(nDir, "liboc_opencode.so");
+        if (!muslBin.exists() || !opencodeBin.exists()) {
+            throw new RuntimeException("native engine libraries missing under " + nDir.getAbsolutePath());
+        }
+
+        File loaderLink = new File(dir, "ld-musl-aarch64.so.1");
+        File engineLink = new File(dir, "opencode");
         File runtimeVerMarker = new File(dir, ".runtime-version");
         File engineVerMarker = new File(dir, ".version");
 
         String expectedAppVer = String.valueOf(BuildConfig.VERSION_CODE);
         String expectedEngineVer = assetText("server/engine.version");
 
-        // Fast-path: zero asset enumeration/IO when current engine & runtime libs are already seeded
-        if (bin.canExecute() && loader.canExecute() && bin.length() >= 50000000L
+        if (CompatUtils.isSymbolicLink(engineLink) && engineLink.exists()
+            && CompatUtils.isSymbolicLink(loaderLink) && loaderLink.exists()
             && expectedAppVer.equals(readMarker(runtimeVerMarker))
             && expectedEngineVer.equals(readMarker(engineVerMarker))) {
             return dir;
         }
 
-        boolean refreshRuntime = !expectedAppVer.equals(readMarker(runtimeVerMarker));
-        String[] libs = getAssets().list("server");
-        if (libs == null || libs.length == 0) throw new RuntimeException("assets/server empty");
-        for (String name : libs) {
-            if (name.equals("engine.version") || name.equals("opencode")) continue;
-            File dest = new File(dir, name);
-            if (refreshRuntime || !dest.exists()) {
-                copyAsset("server/" + name, dest);
-            }
-        }
-        chmod(loader, 0755);
-        for (String name : libs) {
-            if (name.startsWith("ld-musl")) continue;
-            if (name.endsWith(".so") || name.endsWith(".so.1")) chmod(new File(dir, name), 0644);
-        }
+        ensureSymlink(muslBin, loaderLink);
+        ensureSymlink(opencodeBin, engineLink);
+        ensureSymlink(new File(nDir, "liboc_libc_musl.so"), new File(dir, "libc.musl-aarch64.so.1"));
+        ensureSymlink(new File(nDir, "liboc_gcc_s.so"), new File(dir, "libgcc_s.so.1"));
+        ensureSymlink(new File(nDir, "liboc_stdcpp.so"), new File(dir, "libstdc++.so.6"));
+        copyAssetIfChanged("server/ca-certificates.crt", new File(dir, "ca-certificates.crt"));
+        chmod(new File(dir, "ca-certificates.crt"), 0644);
+
         writeMarker(runtimeVerMarker, expectedAppVer);
-
-        boolean needEngineCopy = !bin.exists() || bin.length() < 50000000L
-            || !expectedEngineVer.equals(readMarker(engineVerMarker));
-        if (needEngineCopy) {
-            try {
-                copyAsset("server/opencode", bin);
-                chmod(bin, 0755);
-                writeMarker(engineVerMarker, expectedEngineVer);
-                Log.i(TAG, "engine seeded from assets: " + expectedEngineVer);
-            } catch (Exception e) {
-                Log.e(TAG, "engine seed error", e);
-            }
-        } else {
-            chmod(bin, 0755);
-        }
-
-        if (!bin.exists() || bin.length() < 1000) {
-            try {
-                String latest = EngineFetcher.latestTag();
-                EngineFetcher.fetch(bin, (done, total) -> setStatus(
-                    total > 0
-                        ? getString(R.string.boot_downloading_engine_total, done / 1048576, total / 1048576)
-                        : getString(R.string.boot_downloading_engine, done / 1048576), 20));
-                if (!latest.isEmpty()) writeMarker(engineVerMarker, latest);
-            } catch (Exception e) {
-                Log.e(TAG, "fetch fallback failed", e);
-            }
-        }
-        chmod(bin, 0755);
-        if (!bin.exists() || bin.length() < 1000) throw new RuntimeException("engine binary not available");
+        writeMarker(engineVerMarker, expectedEngineVer);
+        Log.i(TAG, "native engine linked: " + expectedEngineVer);
         return dir;
     }
 
@@ -654,45 +751,45 @@ public class OpenCodeService extends Service {
         File home = new File(getFilesDir(), "server-home");
         File assetsMarker = new File(home, ".assets-version");
         File pcBin = new File(home, "bin/pc");
-        if (BuildConfig.VERSION_NAME.equals(readMarker(assetsMarker)) && pcBin.canExecute()) {
+        File wrapBin = new File(nativeDir(), "liboc_wrap.so");
+        File cfgReadyLock = new File(home, ".config/opencode/package-lock.json");
+        File cfgReadyPlug = new File(home, ".config/opencode/node_modules/@opencode-ai/plugin/dist/index.js");
+        if (BuildConfig.VERSION_NAME.equals(readMarker(assetsMarker))
+            && CompatUtils.isSymbolicLink(pcBin) && pcBin.exists()
+            && new File(home, ".oc-dispatch.tab").exists()
+            && cfgReadyLock.exists() && cfgReadyPlug.exists()) {
             refreshWorkspaceConfig(home);
             return;
         }
         try {
             File homeBin = new File(home, "bin");
             if (!homeBin.exists()) homeBin.mkdirs();
-
-            File wrapDir = new File(homeBin, "wrap");
-            if (!wrapDir.exists()) wrapDir.mkdirs();
-            String[] wraps = new String[]{"java", "javac", "keytool", "git", "aapt2", "d8", "apksigner", "adb"};
-            for (String w : wraps) {
-                copyAssetIfChanged("bin/wrap/" + w, new File(wrapDir, w));
-            }
-            for (String b : new String[]{"pc", "rg", "open-factory-setup", "gradle-oc", "iconos", "opencode-maintenance"}) {
-                copyAssetIfChanged("bin/" + b, new File(homeBin, b));
-                chmod(new File(homeBin, b), 0755);
-            }
-            copyAssetIfChanged("bin/iconos.jar", new File(homeBin, "iconos.jar"));
-
+            File scriptsDir = new File(home, ".oc-scripts");
+            if (!scriptsDir.exists()) scriptsDir.mkdirs();
             File tcBin = new File(home, "toolchain/bin");
             if (!tcBin.exists()) tcBin.mkdirs();
-            copyAssetIfChanged("bin/gradle-oc", new File(tcBin, "gradle-oc"));
-            chmod(new File(tcBin, "gradle-oc"), 0755);
-            copyAssetIfChanged("bin/iconos", new File(tcBin, "iconos"));
-            chmod(new File(tcBin, "iconos"), 0755);
+
+            for (String b : new String[]{"pc", "gradle-oc", "iconos", "open-factory-setup", "opencode-maintenance"}) {
+                File dst = new File(scriptsDir, b);
+                copyAssetIfChanged("bin/" + b, dst);
+                chmod(dst, 0644);
+            }
+            for (String w : new String[]{"d8", "apksigner"}) {
+                File dst = new File(scriptsDir, w);
+                copyAssetIfChanged("bin/wrap/" + w, dst);
+                chmod(dst, 0644);
+            }
+            File maintReadable = new File(homeBin, "opencode-maintenance");
+            copyAssetIfChanged("bin/opencode-maintenance", maintReadable);
+            chmod(maintReadable, 0644);
+
+            copyAssetIfChanged("bin/iconos.jar", new File(homeBin, "iconos.jar"));
             copyAssetIfChanged("bin/iconos.jar", new File(tcBin, "iconos.jar"));
 
-            File tcUsrBin = new File(home, "toolchain/usr/bin");
-            if (tcUsrBin.exists()) {
-                copyAssetIfChanged("bin/gradle-oc", new File(tcUsrBin, "gradle-oc"));
-                chmod(new File(tcUsrBin, "gradle-oc"), 0755);
-            }
-
-            for (String w : wraps) {
-                copyAssetIfChanged("bin/wrap/" + w, new File(homeBin, w));
-                chmod(new File(homeBin, w), 0755);
-                copyAssetIfChanged("bin/wrap/" + w, new File(tcBin, w));
-                chmod(new File(tcBin, w), 0755);
+            ensureToolSymlinks(home);
+            writeDispatchTable(home);
+            if (!wrapBin.exists()) {
+                Log.w(TAG, "liboc_wrap.so missing in nativeLibraryDir");
             }
 
             File gdir = new File(home, ".gradle");
@@ -728,7 +825,7 @@ public class OpenCodeService extends Service {
             ensureMemory(cfg);
 
             File work = new File(Environment.getExternalStorageDirectory(), "OpenCode");
-            if (work.exists()) {
+            if (work.exists() && work.canWrite()) {
                 copyAssetIfChanged("config/AGENTS.workspace.stub.md", new File(work, "AGENTS.md"));
                 ensureSymlink(work, new File(home, "OpenCode"));
             }
@@ -740,6 +837,17 @@ public class OpenCodeService extends Service {
             File plugins = new File(cfg, "plugins");
             if (!plugins.exists()) plugins.mkdirs();
             copyAssetIfChanged("plugins/memory.js", new File(plugins, "memory.js"));
+
+            // Seed pre-bundled OpenCode plugin dependencies so first boot never blocks on npm registry
+            File lockFile = new File(cfg, "package-lock.json");
+            File plugEntry = new File(cfg, "node_modules/@opencode-ai/plugin/dist/index.js");
+            File depsMarker = new File(cfg, ".deps-version");
+            String wantDepsVer = String.valueOf(BuildConfig.VERSION_CODE);
+            if (!wantDepsVer.equals(readMarker(depsMarker)) || !lockFile.exists() || !plugEntry.exists()) {
+                extractTarAsset("config/opencode-deps.tar", "config/opencode-deps.tar.gz", cfg, -1, -1);
+                writeMarker(depsMarker, wantDepsVer);
+            }
+
             writeMarker(new File(home, ".assets-version"), BuildConfig.VERSION_NAME);
         } catch (Exception e) {
             Log.e(TAG, "config install failed", e);
@@ -936,11 +1044,7 @@ public class OpenCodeService extends Service {
         try {
             Os.chmod(f.getAbsolutePath(), mode);
         } catch (Exception e) {
-            try {
-                Runtime.getRuntime().exec(new String[]{
-                    "/system/bin/chmod", Integer.toOctalString(mode), f.getAbsolutePath()
-                }).waitFor();
-            } catch (Exception ignored) {}
+            Log.w(TAG, "chmod failed " + f + ": " + e.getMessage());
         }
     }
 

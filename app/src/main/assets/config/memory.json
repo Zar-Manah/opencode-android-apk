@@ -1,5 +1,5 @@
 {
-  "version": "2.2.15",
+  "version": "3.0.0",
   "identity": "OpenCode Android native agent",
   "environment": {
     "platform": "Android",

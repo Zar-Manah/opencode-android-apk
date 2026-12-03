@@ -1,0 +1,207 @@
+usr/lib/libabsl_log_sink.so	libtc_001_libabsl_log_sink_so.so	L	
+usr/lib/libandroid-spawn.so	libtc_002_libandroid_spawn_so.so	L	
+usr/lib/libabsl_log_internal_conditions.so	libtc_003_libabsl_log_internal_conditions_so.so	L	
+usr/lib/libabsl_log_internal_globals.so	libtc_004_libabsl_log_internal_globals_so.so	L	
+usr/lib/liblcms2.so	libtc_005_liblcms2_so.so	L	
+usr/lib/libabsl_log_internal_format.so	libtc_006_libabsl_log_internal_format_so.so	L	
+usr/lib/libabsl_cordz_functions.so	libtc_007_libabsl_cordz_functions_so.so	L	
+usr/lib/libabsl_log_internal_message.so	libtc_008_libabsl_log_internal_message_so.so	L	
+usr/lib/libabsl_hash.so	libtc_009_libabsl_hash_so.so	L	
+usr/lib/libabsl_exponential_biased.so	libtc_010_libabsl_exponential_biased_so.so	L	
+usr/lib/libabsl_log_internal_log_sink_set.so	libtc_011_libabsl_log_internal_log_sink_set_so.so	L	
+usr/lib/libabsl_synchronization.so	libtc_012_libabsl_synchronization_so.so	L	
+usr/lib/libjpeg.so.8.3.2	libtc_013_libjpeg_so_8_3_2.so	L	
+usr/lib/libasound.so	libtc_014_libasound_so.so	L	
+usr/lib/libabsl_crc32c.so	libtc_015_libabsl_crc32c_so.so	L	
+usr/lib/libabsl_time_zone.so	libtc_016_libabsl_time_zone_so.so	L	
+usr/lib/libabsl_hashtablez_sampler.so	libtc_017_libabsl_hashtablez_sampler_so.so	L	
+usr/lib/libabsl_cordz_handle.so	libtc_018_libabsl_cordz_handle_so.so	L	
+usr/lib/libabsl_leak_check.so	libtc_019_libabsl_leak_check_so.so	L	
+usr/lib/libabsl_base.so	libtc_020_libabsl_base_so.so	L	
+usr/lib/libabsl_stacktrace.so	libtc_021_libabsl_stacktrace_so.so	L	
+usr/lib/libncursesw.so.6.5	libtc_022_libncursesw_so_6_5.so	L	
+usr/lib/libpcre2-8.so	libtc_023_libpcre2_8_so.so	L	
+usr/lib/libabsl_str_format_internal.so	libtc_024_libabsl_str_format_internal_so.so	L	
+usr/lib/libnghttp2.so	libtc_025_libnghttp2_so.so	L	
+usr/lib/libssh2.so	libtc_026_libssh2_so.so	L	
+usr/lib/libabsl_strerror.so	libtc_027_libabsl_strerror_so.so	L	
+usr/lib/libnghttp3.so	libtc_028_libnghttp3_so.so	L	
+usr/lib/libabsl_statusor.so	libtc_029_libabsl_statusor_so.so	L	
+usr/lib/libabsl_log_internal_check_op.so	libtc_030_libabsl_log_internal_check_op_so.so	L	
+usr/lib/libabsl_tracing_internal.so	libtc_031_libabsl_tracing_internal_so.so	L	
+usr/lib/libandroid-sysv-semaphore.so	libtc_032_libandroid_sysv_semaphore_so.so	L	
+usr/lib/libabsl_log_internal_proto.so	libtc_033_libabsl_log_internal_proto_so.so	L	
+usr/lib/libabsl_cordz_info.so	libtc_034_libabsl_cordz_info_so.so	L	
+usr/lib/libngtcp2.so	libtc_035_libngtcp2_so.so	L	
+usr/lib/libandroid-shmem.so	libtc_036_libandroid_shmem_so.so	L	
+usr/lib/libabsl_malloc_internal.so	libtc_037_libabsl_malloc_internal_so.so	L	
+usr/lib/libabsl_log_globals.so	libtc_038_libabsl_log_globals_so.so	L	
+usr/lib/libabsl_status.so	libtc_039_libabsl_status_so.so	L	
+usr/lib/libabsl_strings.so	libtc_040_libabsl_strings_so.so	L	
+usr/lib/libiconv.so	libtc_041_libiconv_so.so	L	
+usr/lib/libabsl_crc_cord_state.so	libtc_042_libabsl_crc_cord_state_so.so	L	
+usr/lib/libssl.so.3	libtc_043_libssl_so_3.so	L	
+usr/lib/libpng16.so	libtc_044_libpng16_so.so	L	
+usr/lib/libabsl_time.so	libtc_045_libabsl_time_so.so	L	
+usr/lib/libcrypto.so.3	libtc_046_libcrypto_so_3.so	L	
+usr/lib/libabsl_throw_delegate.so	libtc_047_libabsl_throw_delegate_so.so	L	
+usr/lib/libabsl_int128.so	libtc_048_libabsl_int128_so.so	L	
+usr/lib/libngtcp2_crypto_ossl.so	libtc_049_libngtcp2_crypto_ossl_so.so	L	
+usr/lib/libc++_shared.so	libtc_050_libc_shared_so.so	L	
+usr/lib/libabsl_city.so	libtc_051_libabsl_city_so.so	L	
+usr/lib/libprotobuf.so	libtc_052_libprotobuf_so.so	L	
+usr/lib/libabsl_log_internal_nullguard.so	libtc_053_libabsl_log_internal_nullguard_so.so	L	
+usr/lib/libutf8_validity.so	libtc_054_libutf8_validity_so.so	L	
+usr/lib/libabsl_die_if_null.so	libtc_055_libabsl_die_if_null_so.so	L	
+usr/lib/libexpat.so.1.13.0	libtc_056_libexpat_so_1_13_0.so	L	
+usr/lib/libabsl_crc_internal.so	libtc_057_libabsl_crc_internal_so.so	L	
+usr/lib/libabsl_symbolize.so	libtc_058_libabsl_symbolize_so.so	L	
+usr/lib/libabsl_raw_hash_set.so	libtc_059_libabsl_raw_hash_set_so.so	L	
+usr/lib/libabsl_examine_stack.so	libtc_060_libabsl_examine_stack_so.so	L	
+usr/lib/libabsl_spinlock_wait.so	libtc_061_libabsl_spinlock_wait_so.so	L	
+usr/lib/libz.so.1.3.2	libtc_062_libz_so_1_3_2.so	L	
+usr/lib/libabsl_raw_logging_internal.so	libtc_063_libabsl_raw_logging_internal_so.so	L	
+usr/lib/libabsl_cord_internal.so	libtc_064_libabsl_cord_internal_so.so	L	
+usr/lib/libfmt.so	libtc_065_libfmt_so.so	L	
+usr/lib/libcurl.so	libtc_066_libcurl_so.so	L	
+usr/lib/libabsl_cord.so	libtc_067_libabsl_cord_so.so	L	
+usr/lib/libabsl_kernel_timeout_internal.so	libtc_068_libabsl_kernel_timeout_internal_so.so	L	
+usr/lib/libabsl_strings_internal.so	libtc_069_libabsl_strings_internal_so.so	L	
+usr/lib/libabsl_log_internal_structured_proto.so	libtc_070_libabsl_log_internal_structured_proto_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libverify.so	libtc_071_libverify_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libjavajpeg.so	libtc_072_libjavajpeg_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libmanagement_agent.so	libtc_073_libmanagement_agent_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libjsound.so	libtc_074_libjsound_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libsyslookup.so	libtc_075_libsyslookup_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libmanagement_ext.so	libtc_076_libmanagement_ext_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libdt_socket.so	libtc_077_libdt_socket_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libprefs.so	libtc_078_libprefs_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libzip.so	libtc_079_libzip_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libj2pcsc.so	libtc_080_libj2pcsc_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libawt.so	libtc_081_libawt_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libjaas.so	libtc_082_libjaas_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/liblcms.so	libtc_083_liblcms_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/lible.so	libtc_084_lible_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libsctp.so	libtc_085_libsctp_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libjimage.so	libtc_086_libjimage_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libnet.so	libtc_087_libnet_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libawt_headless.so	libtc_088_libawt_headless_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libextnet.so	libtc_089_libextnet_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libjsig.so	libtc_090_libjsig_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/jspawnhelper	libtc_091_jspawnhelper.so	E	plain
+usr/lib/jvm/java-21-openjdk/lib/libattach.so	libtc_092_libattach_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libj2gss.so	libtc_093_libj2gss_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libnio.so	libtc_094_libnio_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libinstrument.so	libtc_095_libinstrument_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libjdwp.so	libtc_096_libjdwp_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libjava.so	libtc_097_libjava_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libmlib_image.so	libtc_098_libmlib_image_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libj2pkcs11.so	libtc_099_libj2pkcs11_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libjli.so	libtc_100_libjli_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/libmanagement.so	libtc_101_libmanagement_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/jexec	libtc_102_jexec.so	L	
+usr/lib/jvm/java-21-openjdk/lib/librmi.so	libtc_103_librmi_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/server/libjvm.so	libtc_104_libjvm_so.so	L	
+usr/lib/jvm/java-21-openjdk/lib/server/libjsig.so	libtc_105_libjsig_so.so	L	
+usr/lib/jvm/java-21-openjdk/bin/jwebserver	libtc_106_jwebserver.so	J	jwebserver
+usr/lib/jvm/java-21-openjdk/bin/jarsigner	libtc_107_jarsigner.so	J	jarsigner
+usr/lib/jvm/java-21-openjdk/bin/jfr	libtc_108_jfr.so	J	jfr
+usr/lib/jvm/java-21-openjdk/bin/jdb	libtc_109_jdb.so	J	jdb
+usr/lib/jvm/java-21-openjdk/bin/jstack	libtc_110_jstack.so	J	jstack
+usr/lib/jvm/java-21-openjdk/bin/rmiregistry	libtc_111_rmiregistry.so	J	rmiregistry
+usr/lib/jvm/java-21-openjdk/bin/jar	libtc_112_jar.so	J	jar
+usr/lib/jvm/java-21-openjdk/bin/jcmd	libtc_113_jcmd.so	J	jcmd
+usr/lib/jvm/java-21-openjdk/bin/jrunscript	libtc_114_jrunscript.so	J	jrunscript
+usr/lib/jvm/java-21-openjdk/bin/jps	libtc_115_jps.so	J	jps
+usr/lib/jvm/java-21-openjdk/bin/java	libtc_116_java.so	J	java
+usr/lib/jvm/java-21-openjdk/bin/jhsdb	libtc_117_jhsdb.so	J	jhsdb
+usr/lib/jvm/java-21-openjdk/bin/javap	libtc_118_javap.so	J	javap
+usr/lib/jvm/java-21-openjdk/bin/jdeprscan	libtc_119_jdeprscan.so	J	jdeprscan
+usr/lib/jvm/java-21-openjdk/bin/javac	libtc_120_javac.so	J	javac
+usr/lib/jvm/java-21-openjdk/bin/keytool	libtc_121_keytool.so	J	keytool
+usr/lib/jvm/java-21-openjdk/bin/jmod	libtc_122_jmod.so	J	jmod
+usr/lib/jvm/java-21-openjdk/bin/jmap	libtc_123_jmap.so	J	jmap
+usr/lib/jvm/java-21-openjdk/bin/jshell	libtc_124_jshell.so	J	jshell
+usr/lib/jvm/java-21-openjdk/bin/jstat	libtc_125_jstat.so	J	jstat
+usr/lib/jvm/java-21-openjdk/bin/jlink	libtc_126_jlink.so	J	jlink
+usr/lib/jvm/java-21-openjdk/bin/serialver	libtc_127_serialver.so	J	serialver
+usr/lib/jvm/java-21-openjdk/bin/javadoc	libtc_128_javadoc.so	J	javadoc
+usr/lib/jvm/java-21-openjdk/bin/jinfo	libtc_129_jinfo.so	J	jinfo
+usr/lib/jvm/java-21-openjdk/bin/jstatd	libtc_130_jstatd.so	J	jstatd
+usr/lib/jvm/java-21-openjdk/bin/jdeps	libtc_131_jdeps.so	J	jdeps
+usr/lib/jvm/java-21-openjdk/bin/jconsole	libtc_132_jconsole.so	J	jconsole
+usr/lib/jvm/java-21-openjdk/bin/jpackage	libtc_133_jpackage.so	J	jpackage
+usr/lib/jvm/java-21-openjdk/bin/jimage	libtc_134_jimage.so	J	jimage
+usr/libexec/git-core/git-http-push	libtc_135_git_http_push.so	E	git
+usr/libexec/git-core/git-imap-send	libtc_136_git_imap_send.so	E	git
+usr/libexec/git-core/git-sh-i18n--envsubst	libtc_137_git_sh_i18n_envsubst.so	E	git
+usr/libexec/git-core/git-daemon	libtc_138_git_daemon.so	E	git
+usr/libexec/git-core/git-remote-http	libtc_139_git_remote_http.so	E	git
+usr/libexec/git-core/git-http-fetch	libtc_140_git_http_fetch.so	E	git
+usr/libexec/git-core/git-http-backend	libtc_141_git_http_backend.so	E	git
+usr/bin/less	libtc_142_less.so	E	uclib
+usr/bin/tset	libtc_143_tset.so	E	uclib
+usr/bin/clear	libtc_144_clear.so	E	uclib
+usr/bin/aapt2	libtc_145_aapt2.so	E	uclib
+usr/bin/git-shell	libtc_146_git_shell.so	E	git
+usr/bin/scalar	libtc_147_scalar.so	E	git
+usr/bin/git	libtc_148_git.so	E	git
+usr/bin/adb	libtc_149_adb.so	E	adb
+usr/lib/adb-libs/libabsl_base.so	libtc_150_libabsl_base_so.so	L	
+usr/lib/adb-libs/libabsl_city.so	libtc_151_libabsl_city_so.so	L	
+usr/lib/adb-libs/libabsl_cord.so	libtc_152_libabsl_cord_so.so	L	
+usr/lib/adb-libs/libabsl_cord_internal.so	libtc_153_libabsl_cord_internal_so.so	L	
+usr/lib/adb-libs/libabsl_cordz_functions.so	libtc_154_libabsl_cordz_functions_so.so	L	
+usr/lib/adb-libs/libabsl_cordz_handle.so	libtc_155_libabsl_cordz_handle_so.so	L	
+usr/lib/adb-libs/libabsl_cordz_info.so	libtc_156_libabsl_cordz_info_so.so	L	
+usr/lib/adb-libs/libabsl_crc32c.so	libtc_157_libabsl_crc32c_so.so	L	
+usr/lib/adb-libs/libabsl_crc_cord_state.so	libtc_158_libabsl_crc_cord_state_so.so	L	
+usr/lib/adb-libs/libabsl_crc_internal.so	libtc_159_libabsl_crc_internal_so.so	L	
+usr/lib/adb-libs/libabsl_die_if_null.so	libtc_160_libabsl_die_if_null_so.so	L	
+usr/lib/adb-libs/libabsl_examine_stack.so	libtc_161_libabsl_examine_stack_so.so	L	
+usr/lib/adb-libs/libabsl_exponential_biased.so	libtc_162_libabsl_exponential_biased_so.so	L	
+usr/lib/adb-libs/libabsl_hash.so	libtc_163_libabsl_hash_so.so	L	
+usr/lib/adb-libs/libabsl_hashtablez_sampler.so	libtc_164_libabsl_hashtablez_sampler_so.so	L	
+usr/lib/adb-libs/libabsl_int128.so	libtc_165_libabsl_int128_so.so	L	
+usr/lib/adb-libs/libabsl_kernel_timeout_internal.so	libtc_166_libabsl_kernel_timeout_internal_so.so	L	
+usr/lib/adb-libs/libabsl_leak_check.so	libtc_167_libabsl_leak_check_so.so	L	
+usr/lib/adb-libs/libabsl_log_globals.so	libtc_168_libabsl_log_globals_so.so	L	
+usr/lib/adb-libs/libabsl_log_internal_check_op.so	libtc_169_libabsl_log_internal_check_op_so.so	L	
+usr/lib/adb-libs/libabsl_log_internal_conditions.so	libtc_170_libabsl_log_internal_conditions_so.so	L	
+usr/lib/adb-libs/libabsl_log_internal_fnmatch.so	libtc_171_libabsl_log_internal_fnmatch_so.so	L	
+usr/lib/adb-libs/libabsl_log_internal_format.so	libtc_172_libabsl_log_internal_format_so.so	L	
+usr/lib/adb-libs/libabsl_log_internal_globals.so	libtc_173_libabsl_log_internal_globals_so.so	L	
+usr/lib/adb-libs/libabsl_log_internal_log_sink_set.so	libtc_174_libabsl_log_internal_log_sink_set_so.so	L	
+usr/lib/adb-libs/libabsl_log_internal_message.so	libtc_175_libabsl_log_internal_message_so.so	L	
+usr/lib/adb-libs/libabsl_log_internal_nullguard.so	libtc_176_libabsl_log_internal_nullguard_so.so	L	
+usr/lib/adb-libs/libabsl_log_internal_proto.so	libtc_177_libabsl_log_internal_proto_so.so	L	
+usr/lib/adb-libs/libabsl_log_internal_structured_proto.so	libtc_178_libabsl_log_internal_structured_proto_so.so	L	
+usr/lib/adb-libs/libabsl_log_sink.so	libtc_179_libabsl_log_sink_so.so	L	
+usr/lib/adb-libs/libabsl_malloc_internal.so	libtc_180_libabsl_malloc_internal_so.so	L	
+usr/lib/adb-libs/libabsl_raw_hash_set.so	libtc_181_libabsl_raw_hash_set_so.so	L	
+usr/lib/adb-libs/libabsl_raw_logging_internal.so	libtc_182_libabsl_raw_logging_internal_so.so	L	
+usr/lib/adb-libs/libabsl_spinlock_wait.so	libtc_183_libabsl_spinlock_wait_so.so	L	
+usr/lib/adb-libs/libabsl_stacktrace.so	libtc_184_libabsl_stacktrace_so.so	L	
+usr/lib/adb-libs/libabsl_status.so	libtc_185_libabsl_status_so.so	L	
+usr/lib/adb-libs/libabsl_statusor.so	libtc_186_libabsl_statusor_so.so	L	
+usr/lib/adb-libs/libabsl_str_format_internal.so	libtc_187_libabsl_str_format_internal_so.so	L	
+usr/lib/adb-libs/libabsl_strerror.so	libtc_188_libabsl_strerror_so.so	L	
+usr/lib/adb-libs/libabsl_strings.so	libtc_189_libabsl_strings_so.so	L	
+usr/lib/adb-libs/libabsl_strings_internal.so	libtc_190_libabsl_strings_internal_so.so	L	
+usr/lib/adb-libs/libabsl_symbolize.so	libtc_191_libabsl_symbolize_so.so	L	
+usr/lib/adb-libs/libabsl_synchronization.so	libtc_192_libabsl_synchronization_so.so	L	
+usr/lib/adb-libs/libabsl_throw_delegate.so	libtc_193_libabsl_throw_delegate_so.so	L	
+usr/lib/adb-libs/libabsl_time.so	libtc_194_libabsl_time_so.so	L	
+usr/lib/adb-libs/libabsl_time_zone.so	libtc_195_libabsl_time_zone_so.so	L	
+usr/lib/adb-libs/libabsl_tracing_internal.so	libtc_196_libabsl_tracing_internal_so.so	L	
+usr/lib/adb-libs/libabsl_vlog_config_internal.so	libtc_197_libabsl_vlog_config_internal_so.so	L	
+usr/lib/adb-libs/libbrotlicommon.so	libtc_198_libbrotlicommon_so.so	L	
+usr/lib/adb-libs/libbrotlidec.so	libtc_199_libbrotlidec_so.so	L	
+usr/lib/adb-libs/libbrotlienc.so	libtc_200_libbrotlienc_so.so	L	
+usr/lib/adb-libs/libc++_shared.so	libtc_201_libc_shared_so.so	L	
+usr/lib/adb-libs/libfmt.so	libtc_202_libfmt_so.so	L	
+usr/lib/adb-libs/liblz4.so	libtc_203_liblz4_so.so	L	
+usr/lib/adb-libs/libprotobuf.so	libtc_204_libprotobuf_so.so	L	
+usr/lib/adb-libs/libutf8_validity.so	libtc_205_libutf8_validity_so.so	L	
+usr/lib/adb-libs/libz.so.1	libtc_206_libz_so_1.so	L	
+usr/lib/adb-libs/libzstd.so.1	libtc_207_libzstd_so_1.so	L	

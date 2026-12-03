@@ -8,7 +8,7 @@ elif [ -d "$SELF_DIR/../usr" ]; then
 elif [ -d "$SELF_DIR/../../../toolchain/usr" ]; then
   export HOME=$(cd "$SELF_DIR/../../.." && pwd)
 elif [ -z "${HOME:-}" ] || [ ! -d "$HOME/toolchain/usr" ]; then
-  export HOME="/data/user/0/a.opencode/files/server-home"
+  export HOME="/data/user/0/com.zarmanah.opencode/files/server-home"
 fi
 XMX="${OPENCODE_D8_XMX:-}"
 if [ -z "$XMX" ] && [ -r /proc/meminfo ]; then

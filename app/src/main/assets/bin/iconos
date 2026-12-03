@@ -1,14 +1,14 @@
 #!/system/bin/sh
 # iconos: adaptive icon generator using on-device JDK.
 SELF_DIR=$(cd "$(dirname "$0")" && pwd)
-if [ -d "$SELF_DIR/../toolchain/usr" ]; then
+if [ -f "$SELF_DIR/../.oc-dispatch.tab" ] || [ -d "$SELF_DIR/../toolchain/usr" ]; then
   H=$(cd "$SELF_DIR/.." && pwd)
 elif [ -d "$SELF_DIR/../usr" ]; then
   H=$(cd "$SELF_DIR/../.." && pwd)
-elif [ -n "${HOME:-}" ] && [ -d "$HOME/toolchain/usr" ]; then
+elif [ -n "${HOME:-}" ] && { [ -f "$HOME/.oc-dispatch.tab" ] || [ -d "$HOME/toolchain/usr" ]; }; then
   H="$HOME"
 else
-  H="/data/user/0/a.opencode/files/server-home"
+  H="/data/user/0/com.zarmanah.opencode/files/server-home"
 fi
 export HOME="$H"
 U="$H/toolchain/usr"

@@ -1,12 +1,12 @@
 #!/system/bin/sh
 # gradle-oc: mksh-safe, RAM-aware, dynamic-home on-device Gradle runner for Android.
 SELF_DIR=$(cd "$(dirname "$0")" && pwd)
-if [ -d "$SELF_DIR/../toolchain/usr" ]; then
+if [ -f "$SELF_DIR/../.oc-dispatch.tab" ] || [ -d "$SELF_DIR/../toolchain/usr" ]; then
   export HOME=$(cd "$SELF_DIR/.." && pwd)
 elif [ -d "$SELF_DIR/../usr" ]; then
   export HOME=$(cd "$SELF_DIR/../.." && pwd)
-elif [ -z "${HOME:-}" ] || [ ! -d "$HOME/toolchain/usr" ]; then
-  export HOME="/data/user/0/a.opencode/files/server-home"
+elif [ -z "${HOME:-}" ] || { [ ! -f "$HOME/.oc-dispatch.tab" ] && [ ! -d "$HOME/toolchain/usr" ]; }; then
+  export HOME="/data/user/0/com.zarmanah.opencode/files/server-home"
 fi
 TC="$HOME/toolchain"
 U="$TC/usr"
