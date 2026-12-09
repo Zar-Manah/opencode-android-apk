@@ -1,0 +1,23 @@
+name: Feature Request
+description: Suggest an improvement for the Android host app, bridge, or on-device toolchain
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This tracker covers Android packaging, WebView UX, `pc` bridge, W^X wrappers, and on-device build tools.
+        For core AI coding agent features, please open a request upstream at [anomalyco/opencode](https://github.com/anomalyco/opencode).
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the capability or improvement you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Why is this useful on Android?
+    validations:
+      required: true

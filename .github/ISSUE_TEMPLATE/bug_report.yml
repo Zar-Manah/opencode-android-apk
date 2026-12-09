@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a bug in OpenCode APK for Android (unofficial community port)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue with this **unofficial Android APK port** of [OpenCode](https://github.com/anomalyco/opencode).
+        - If the bug is inside the upstream AI agent core (`opencode` CLI/server/model behavior unrelated to Android), please report it to [anomalyco/opencode](https://github.com/anomalyco/opencode/issues).
+        - Never include API keys or tokens in logs.
+  - type: input
+    id: version
+    attributes:
+      label: App Version
+      description: Version shown in the Setup screen or GitHub Releases (e.g. v3.0.0)
+      placeholder: "v3.0.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Android Version & Device / ABI
+      description: Android OS version and CPU ABI (must be arm64-v8a / Android 7.0+)
+      placeholder: "Android 15, arm64-v8a"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and steps to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs (optional)
+      description: Paste redacted output from logcat or server-home/*.log (remove any keys/tokens).
+      render: shell

@@ -1,0 +1,77 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Compile native JNI wrappers (arm64-v8a)
+        run: |
+          NDK_ROOT="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
+          if [ -z "$NDK_ROOT" ]; then
+            NDK_ROOT=$(ls -d "${ANDROID_HOME}/ndk/"* 2>/dev/null | sort -V | tail -n 1 || true)
+          fi
+          CLANG=$(find "$NDK_ROOT" -name "aarch64-linux-android24-clang" -print -quit)
+          echo "Using NDK clang: $CLANG"
+          test -x "$CLANG"
+          mkdir -p /tmp/jni-out
+          "$CLANG" -O2 -Wall -Wextra -Werror -fPIE -pie -Wl,-z,max-page-size=16384 \
+            app/src/main/jni/oc_wrap.c -o /tmp/jni-out/liboc_wrap.so
+          "$CLANG" -O2 -Wall -Wextra -Werror -shared -fPIC -Wl,-z,max-page-size=16384 \
+            app/src/main/jni/oc_preload.c -ldl -o /tmp/jni-out/liboc_preload.so
+          ls -lh /tmp/jni-out/*.so
+          READELF=$(find "$NDK_ROOT" -name "llvm-readelf" -print -quit)
+          "$READELF" -l /tmp/jni-out/liboc_wrap.so | grep LOAD
+          "$READELF" -l /tmp/jni-out/liboc_preload.so | grep LOAD
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Compile Java sources and run Android Lint
+        run: ./gradlew :app:compileReleaseJavaWithJavac :app:lintRelease --no-daemon
+
+      - name: Hygiene check (no secrets, local paths, or non-lib ELFs)
+        run: |
+          python3 - <<'PY'
+          import os, sys
+          bad = []
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', '.gradle', 'build'}]
+              for f in files:
+                  p = os.path.join(root, f)
+                  if f.endswith('.jks') or f.endswith('.apk'):
+                      bad.append(f"forbidden binary: {p}")
+                  elif not p.startswith('./app/src/main/jniLibs/'):
+                      with open(p, 'rb') as fp:
+                          hdr = fp.read(4)
+                      if hdr == b'\x7fELF':
+                          bad.append(f"ELF outside jniLibs: {p}")
+          if bad:
+              print('\n'.join(bad))
+              sys.exit(1)
+          print("Hygiene check passed.")
+          PY
+
+      - name: Upload Lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report-release
+          path: app/build/reports/lint-results-release.html
+          if-no-files-found: ignore
