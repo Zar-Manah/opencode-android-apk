@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="voice_ask"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_voice_short"
+        android:shortcutLongLabel="@string/shortcut_voice_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.zarmanah.opencode"
+            android:targetClass="com.opencode.android.MainActivity">
+            <extra android:name="opencode_action" android:value="voice" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_project"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_project_short"
+        android:shortcutLongLabel="@string/shortcut_project_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.zarmanah.opencode"
+            android:targetClass="com.opencode.android.MainActivity">
+            <extra android:name="opencode_action" android:value="new_session" />
+        </intent>
+    </shortcut>
+</shortcuts>

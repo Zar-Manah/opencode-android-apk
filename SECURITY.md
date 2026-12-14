@@ -22,7 +22,7 @@ Expected release signer (`v3.0.0+`):
 
 ## Local Runtime Isolation & Hardening
 
-- **Loopback Binding Only**: The OpenCode HTTP server (`127.0.0.1:4096`) and Android device bridge (`127.0.0.1:4399`) bind strictly to loopback.
+- **Loopback Binding Only**: The OpenCode `v2.5.1` engine (`127.0.0.1:4096`, per-boot Basic auth + explicit `--cors http://127.0.0.1:4097`), the compiled **OpenCode (Rune)** static Web UI server (`127.0.0.1:4097`), and the Android device bridge (`127.0.0.1:4399`) bind strictly to loopback.
 - **Per-Session Bridge Auth**: Requests to `127.0.0.1:4399` require a cryptographically random `X-Bridge-Token` generated at runtime.
 - **Cleartext Policy**: [network_security_config.xml](app/src/main/res/xml/network_security_config.xml) restricts cleartext HTTP strictly to `127.0.0.1` and `localhost`; all external traffic enforces TLS.
 - **W^X Compliance**: All executable binaries ship in `lib/arm64-v8a/*.so` (`nativeLibraryDir`) rather than unpacking executables to writable app storage.

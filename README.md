@@ -12,14 +12,15 @@
 [![Crafted with Passion in Spain](https://img.shields.io/badge/Crafted%20with%20Passion%20in-Spain%20%F0%9F%87%AA%F0%9F%87%B8-FFD700?style=for-the-badge)](#-crafted-with-passion-in-spain)
 [![License](https://img.shields.io/badge/License-GPL%20v3-yellow?style=for-the-badge)](LICENSE.md)
 
-> **Unofficial Android APK Port & Native Toolchain Wrapper** for [OpenCode](https://github.com/anomalyco/opencode) ([opencode.ai](https://opencode.ai)) — the first fully autonomous, native arm64 AI software engineering workstation and on-device Android app factory directly on your phone (**NO ROOT REQUIRED**), with virtual keyboard & voice dictation support, zero PRoot emulation overhead, persistent cognitive memory, and pre-bundled **OpenJDK 21 + Gradle + Android SDK**. Crafted with passion in Spain 🇪🇸.
+> **Unofficial Android APK Port & Native Toolchain Wrapper** for **[OpenCode (Rune)](https://github.com/anomalyco/opencode-rune)** — the current official Rust/WASM client actively developed by Anomaly / OpenCode — paired with the local `arm64-v8a` **[OpenCode v2.5.1](https://github.com/anomalyco/opencode)** engine ([opencode.ai](https://opencode.ai)). Runs natively on your phone (**NO ROOT REQUIRED**) with voice dictation, personal assistant capabilities, persistent cognitive memory, and pre-bundled **OpenJDK 21 + Gradle + Android SDK**. Crafted with passion in Spain 🇪🇸.
 
 > [!IMPORTANT]
 > **Unofficial Community Project / Non-Affiliation Notice:**
 > This repository and APK (`com.zarmanah.opencode`) are an **unofficial, independent Android port and native wrapper** maintained by **Zar-Manah**. It is **not affiliated with, endorsed by, sponsored by, or maintained by Anomaly or the official OpenCode team**.
 >
-> All credit for the original OpenCode CLI, server engine, and web interface belongs to the upstream project:
-> - **Official OpenCode Repository:** [github.com/anomalyco/opencode](https://github.com/anomalyco/opencode) (MIT License)
+> All credit for the original OpenCode engine and current **Rune** client belongs to the upstream projects:
+> - **Official OpenCode (Rune) Client:** [github.com/anomalyco/opencode-rune](https://github.com/anomalyco/opencode-rune) (MIT License)
+> - **Official OpenCode Engine & CLI:** [github.com/anomalyco/opencode](https://github.com/anomalyco/opencode) (MIT License)
 > - **Official OpenCode Website:** [opencode.ai](https://opencode.ai)
 
 ---
@@ -48,16 +49,16 @@ Transform your Android smartphone or tablet into a self-contained AI software en
 [ Download opencode.apk ] ➔ [ Tap Install ] ➔ [ Allow Storage ] ➔ [ Code & Compile with AI ]
 ```
 
-1. **Download `opencode.apk`** from [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (recommended for all users — `498 MB` standalone signed APK).
+1. **Download `opencode.apk`** from [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (recommended for all users — standalone signed APK, currently `v5.0.5` / `593 MB`).
 2. **Install** the APK on your Android device (**Android 7.0+ / API 24+** with **64-bit `arm64-v8a`** CPU).
 3. **Open the app** and grant **Storage access** (plus optional **Install built apps** and **Notifications**).
-4. **You're ready!** OpenCode automatically prepares its offline runtime dependencies, creates your initial project workspace, and opens straight into Chat (localized automatically in **English** and **Spanish**). Works out of the box with free OpenCode models as well as your own provider API keys.
+4. **You're ready!** OpenCode automatically extracts its offline runtime and **OpenCode (Rune)** Rust/WASM UI, opens directly into your last conversation (or creates an initial workspace on first launch), and adapts automatically to **English** or **Spanish**. Works out of the box with free OpenCode models as well as your own provider API keys.
 
 ---
 
 ## 📦 Building from Source (Complete Reproducible Assets)
 
-GitHub enforces a strict **100 MB per-file hard limit** on Git repositories. Several pre-bundled offline binaries required for zero-network on-device compilation exceed that limit (`toolchain-native.tar` 318 MB, `liboc_opencode.so` 186 MB, `gradle-cache.tar` 179 MB), so they are excluded from Git tracking via [.gitignore](.gitignore) and published alongside the APK as a single cryptographically checksummed archive (`opencode-build-assets-v3.0.0.tar.gz`) in [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest).
+GitHub enforces a strict **100 MB per-file hard limit** on Git repositories. Several pre-bundled offline binaries required for zero-network builds and on-device compilation exceed that limit (`toolchain-native.tar` 318 MB, `liboc_opencode.so` 251 MB, `gradle-cache.tar` 179 MB), so they (along with `rune-web.tar.gz`, `sdk-native.tar`, and `opencode-deps.tar.gz`) are excluded from Git tracking via [.gitignore](.gitignore) and published alongside the APK as a single checksummed archive (`opencode-build-assets-v5.0.5.tar.gz`) in [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest).
 
 ### Full Standalone APK Build (with All Native & Offline Assets)
 
@@ -91,10 +92,11 @@ Existing terminal/proot workflows on Android suffer from severe friction: soft k
 
 **OpenCode APK for Android addresses these pain points natively:**
 
-### 1. ⌨️ Flawless Virtual Keyboard & Voice-to-Text Dictation
-- **Zero Input Glitches**: Native WebView host paired with [mobile-enhancer.js](app/src/main/assets/mobile-enhancer.js) and an Android IME Enter bridge — works cleanly with Gboard, Samsung Keyboard, SwiftKey, and hardware keyboards without cursor jumps.
-- **Native Voice Dictation**: Dictate prompts, architectural plans, or code refactors directly via your keyboard's microphone inside the composer.
-- **Touch Ergonomics**: Smooth multiline editing, system clipboard copy-paste, and native gesture/back navigation.
+### 1. ⌨️ OpenCode (Rune) Client, Keyboard & Voice Dictation
+- **Official Rune Rust/WASM Frontend**: Fullscreen Android WebView hosting the compiled **OpenCode (Rune)** client (`anomalyco/opencode-rune` `apps/web` served locally on `127.0.0.1:4097`) over the local `opencode v2.5.1` ARM64 engine (`127.0.0.1:4096`).
+- **Native Voice Dictation & Single Native Send/Stop Bar**: [mobile-enhancer.js](app/src/main/assets/mobile-enhancer.js) pairs with `AndroidBridge` for native Android speech recognition and suppresses automatic soft-keyboard popups so Rune's own large bottom rectangular `Send` / `Stop` button appears directly after dictating.
+- **Persistent Session Resume**: Automatically reopens your last active conversation across app restarts (`last_session_id` + `/api/session` fallback).
+- **Touch Ergonomics & Edge-to-Edge Polish**: Clean `WindowInsets.CONSUMED` handling for Android 15+ (no duplicate top/bottom padding), system clipboard support, and hardware back handling.
 
 ### 2. 🚀 Pure Native `arm64-v8a` W^X Execution (Zero PRoot Overhead)
 - **Direct Userspace Dynamic Linker**: Executes the upstream `arm64-v8a` OpenCode musl binary natively via `ld-musl-aarch64` directly from Android's read-only `nativeLibraryDir` (`jniLibs/arm64-v8a/`), avoiding slow PRoot containers and `ptrace` syscall emulation.
@@ -114,7 +116,7 @@ Build, compile, sign, install, and visually inspect native Android apps without 
 - **Instant First-Boot Readiness**: Pre-bundled plugin runtime dependencies ensure the local server boots in under a second without stalling on live npm resolution.
 
 ### 5. 🧠 Persistent Cognitive Memory Architecture
-- **Episodic Long-Term Memory**: Protected by [memory.js](app/src/main/assets/plugins/memory.js) (`~/.config/opencode/memory/memory.json` with automatic `.bak` backup recovery, append-only `journal.jsonl`, and nightly deduplication consolidation).
+- **Episodic Long-Term Memory**: Protected by [plugins/memory/index.js](app/src/main/assets/plugins/memory/index.js) (`~/.config/opencode/memory/memory.json` with automatic `.bak` backup recovery, append-only `journal.jsonl`, snapshots, and nightly deduplication consolidation), plus built-in `home_memory` and `sqlite_fts`.
 
 ### 6. 🔋 Foreground Notification Controls & Standard Battery Behavior
 ```
@@ -137,17 +139,19 @@ Build, compile, sign, install, and visually inspect native Android apps without 
 ┌────────────────────────────────────────────────────────────────────┐
 │                    Android System (Linux Kernel)                   │
 ├─────────────────────────────────┬──────────────────────────────────┤
-│  OpenCode Host App (Java)       │  Device Bridge & Capture         │
+│  OpenCode Host App (Java)       │  Device Bridge & Assistant       │
 │  com.zarmanah.opencode          │  127.0.0.1:4399 (X-Bridge-Token) │
-│  WebView + mobile-enhancer.js   │  MediaProjection + PackageInst.  │
+│  WebView (WindowInsets.CONSUMED)│  MediaProjection + PackageInst.  │
+│  mobile-enhancer.js + Voice/TTS │  Reminders, Alarms, Calendar     │
 ├─────────────────────────────────┴──────────────────────────────────┤
-│             Native arm64-v8a W^X User Space (jniLibs/)             │
+│      Compiled OpenCode (Rune) Client + Native arm64 Engine         │
 │  ┌──────────────────────────────────────────────────────────────┐  │
-│  │ Upstream OpenCode Binary (anomalyco/opencode v1.18.34 musl)  │  │
-│  │ Local Server 127.0.0.1:4096 · $HOME = files/server-home      │  │
+│  │ Frontend: anomalyco/opencode-rune (Rust/WASM on 127.0.0.1:4097)│
+│  │ Backend:  anomalyco/opencode v2.5.1 musl (127.0.0.1:4096)    │  │
+│  │           --cors http://127.0.0.1:4097 · Basic Auth          │  │
 │  │ Native Dispatchers (oc_wrap.c + oc_preload.c, 16 KB aligned) │  │
 │  │ Toolchain (JDK 21 + Android SDK 35/34 + gradle-oc + git + rg)│  │
-│  │ Persistent Memory (plugins/memory.js) & ~/OpenCode Workspace │  │
+│  │ Dual Memory (plugins/memory/index.js + home_memory + FTS)    │  │
 │  └──────────────────────────────────────────────────────────────┘  │
 └────────────────────────────────────────────────────────────────────┘
 ```
@@ -171,10 +175,11 @@ Build, compile, sign, install, and visually inspect native Android apps without 
 │       ├── bin/                    # Device bridge CLI (pc), gradle-oc, iconos, setup wrappers
 │       ├── config/                 # AGENTS.md, opencode.jsonc, memory seed, opencode-deps.tar.gz*
 │       ├── gradle-cache/           # Offline Maven/AGP dependencies*
-│       ├── plugins/                # Persistent memory OpenCode plugin (memory.js)
+│       ├── plugins/memory/         # Persistent memory + native remind plugin (index.js, package.json)
+│       ├── rune-web.tar.gz*        # Compiled OpenCode (Rune) Rust/WASM client (apps/web)
 │       ├── sdk/                    # Android SDK 35/34 offline package*
 │       ├── server/                 # Root CA bundle & engine version marker
-│       ├── skills/                 # On-device android-app-factory agent skill
+│       ├── skills/                 # android-app-factory & personal-assistant agent skills
 │       └── toolchain/              # ELF/script wrapper maps + OpenJDK/Git/Gradle tarball*
 ├── scripts/
 │   ├── fetch-assets.sh             # Downloads & SHA-256 verifies Release asset pack for builds
@@ -186,7 +191,7 @@ Build, compile, sign, install, and visually inspect native Android apps without 
 └── THIRD_PARTY_NOTICES.md          # Complete attribution & licenses for bundled upstream software
 ```
 
-*\* Large binaries marked with `*` are hosted in [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (`opencode-build-assets-v3.0.0.tar.gz`) and restored automatically by `./scripts/fetch-assets.sh`.*
+*\* Large binaries marked with `*` are hosted in [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (`opencode-build-assets-v5.0.5.tar.gz`) and restored automatically by `./scripts/fetch-assets.sh`.*
 
 ---
 
@@ -229,6 +234,10 @@ OpenCode includes the `pc` local bridge CLI (authenticated per session with `X-B
 | `pc shell <command>` | Execute shell command within application sandbox |
 | `pc list [filter]` | Query installed packages matching optional filter |
 | `pc notify <message> [title]` | Post local notification banner |
+| `pc remind <add\|at\|list\|done\|snooze\|del>` | Persistent `AlarmManager` reminders (also exposed as native `remind` tool) |
+| `pc alarm` / `pc timer` / `pc calendar` | Native Clock alarms, timers, and pre-filled Calendar events |
+| `pc dial` / `pc sms` / `pc mail` / `pc map` / `pc share` / `pc search` | Pre-filled human-in-the-loop Android intents |
+| `pc speak` / `pc media` / `pc clip` / `pc status` | Android `TextToSpeech`, media controls, clipboard, and device telemetry |
 | `gradle-oc <tasks>` | RAM-adaptive, mksh-safe on-device Gradle runner |
 
 ---
@@ -264,7 +273,8 @@ OpenCode includes the `pc` local bridge CLI (authenticated per session with `X-B
 
 | Component | Repository / Website | License |
 |---|---|---|
-| **OpenCode** *(Upstream AI Agent & Web UI)* | [github.com/anomalyco/opencode](https://github.com/anomalyco/opencode) · [opencode.ai](https://opencode.ai) | MIT |
+| **OpenCode (Rune)** *(Current Official Client UI)* | [github.com/anomalyco/opencode-rune](https://github.com/anomalyco/opencode-rune) | MIT |
+| **OpenCode** *(Upstream Engine & CLI `v2.5.1`)* | [github.com/anomalyco/opencode](https://github.com/anomalyco/opencode) · [opencode.ai](https://opencode.ai) | MIT |
 | **Bun** *(Embedded Runtime)* | [github.com/oven-sh/bun](https://github.com/oven-sh/bun) | MIT |
 | **musl libc** (`ld-musl-aarch64`) | [musl.libc.org](https://musl.libc.org/) | MIT |
 | **OpenJDK 21 & Termux Packages** | [openjdk.org](https://openjdk.org/) · [github.com/termux/termux-packages](https://github.com/termux/termux-packages) | GPL-2.0 w/ CPE |

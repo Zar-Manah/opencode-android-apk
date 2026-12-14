@@ -1,32 +1,43 @@
 {
-  "version": "3.0.0",
-  "identity": "OpenCode Android native agent",
+  "version": "5.0.5",
+  "identity": "OpenCode Android v5.0.5 (Official OpenCode Rune Rust/WASM UI + Local v2.5.1 Engine + Personal Assistant)",
   "environment": {
     "platform": "Android",
     "architecture": "aarch64",
     "home": "dynamic ($HOME/files/server-home)",
     "workspace": "/storage/emulated/0/OpenCode",
-    "toolchain": "JDK 21 + Android SDK 35 + Gradle 9.8.0 (RAM-adaptive)",
+    "toolchain": "JDK 21 + Android SDK 35 (build-tools 35.0.0 & 34.0.0) + Gradle RAM-adaptive",
     "bridge_port": 4399,
-    "web_port": 4096
+    "web_port": 4096,
+    "rune_web_port": 4097
   },
   "architecture": {
-    "home_canonical": "The server resolves HOME dynamically from Context.getFilesDir()/server-home; ~/OpenCode symlinks to the shared workspace. Wrappers self-resolve HOME from their binary path.",
-    "factory_seed": "Version-tracked non-blocking tar extraction + idempotent per-file config updates without overwriting user memory or workspace data.",
-    "bridge_security": "Localhost HTTP bridge on 127.0.0.1:4399 enforces per-session X-Bridge-Token authentication; pc CLI uses embedded Bun fetch runtime (zero curl dependency).",
-    "screen_capture": "pc shot captures the device display via persistent official Android MediaProjection (MediaProjectionConfig default display + OnImageAvailableListener).",
-    "denies": "opencode.jsonc enforces 10 bash denies protecting / and dangerous system commands.",
-    "maintenance": "sh ~/bin/opencode-maintenance [days] [vacuum]: WAL checkpoint safe with app open; rotation and VACUUM only with app closed.",
-    "memory_safety": "memory.json is validated and system-seed keys synced on upgrade; user projects/memories are preserved and backed up to memory.json.bak.",
-    "cognition": "plugins/memory.js guards memory.json (.bak, snapshots, journal) and exposes the memory tool (get/set/del/list/validate/snapshot/journal/dream); nightly NREM dream consolidates duplicates."
+    "home_canonical": "OpenCodeService resolves HOME dynamically from Context.getFilesDir()/server-home; ~/OpenCode symlinks to /storage/emulated/0/OpenCode. All CLI wrappers (.oc-scripts/* via liboc_wrap.so) resolve HOME from binary invocation path.",
+    "factory_seed": "Non-blocking background tar extraction after WebView first paint + idempotent per-file config updates preserving user memory and workspace data.",
+    "ui_shell": "Fullscreen Android WebView host serving the compiled OpenCode (Rune) Rust/WASM client (apps/web from anomalyco/opencode-rune unpacked to getFilesDir()/rune-web and served on 127.0.0.1:4097) connected with CORS to the local OpenCode v2.5.1 engine (127.0.0.1:4096 via liboc_musl.so + liboc_opencode.so), enhanced by mobile-enhancer.js and AndroidBridge for native Android voice dictation, direct 1-tap keyboard-free voice send, TTS replies, file picker, and hardware back handling.",
+    "apk_install": "On-device APK installation via pc install using Android PackageInstaller session + InstallResultReceiver (REQUEST_INSTALL_PACKAGES) plus notification/status feedback.",
+    "bridge_security": "Localhost HTTP bridge on 127.0.0.1:4399 enforces per-session X-Bridge-Token (OPENCODE_BRIDGE_TOKEN or ~/.bridge-token); OpenCode v2.5.1 server on 127.0.0.1:4096 enforces per-boot Basic auth and explicit --cors http://127.0.0.1:4097.",
+    "personal_assistant": "Autonomous personal assistant executed directly when requested in chat (no extra UI chrome): native remind tool and pc remind CLI scheduling AlarmManager reminders (~/.config/opencode/reminders.json + ReminderReceiver notifications with Done/Snooze actions), AlarmClock alarms & timers, CalendarContract events, HITL dial/SMS/mail/map/share/search intents, Android TextToSpeech (pc speak), AudioManager media keys, ClipboardManager, and telemetry (pc status).",
+    "screen_capture": "pc shot captures the device display via persistent official Android MediaProjection.",
+    "denies": "opencode.jsonc enforces bash denies protecting / and dangerous system commands while allowing safe development & assistant workflows.",
+    "maintenance": "sh ~/bin/opencode-maintenance [days] [vacuum]: WAL checkpoint safe while open; rotation and VACUUM only while closed.",
+    "persistent_memory": "Dual persistent cognitive memory active natively in v2.5.1: (1) opencode.android.memory local plugin (plugins/memory) providing the memory tool (get/set/del/list/validate/snapshot/journal/dream) over ~/.config/opencode/memory/memory.json with .bak auto-repair, snapshots, and journal.jsonl + native remind tool; (2) OpenCode built-in home_memory (~/.local/share/opencode/files/memory/, memory/projects/, docs/, scripts/) and sqlite_fts session search enabled via experimental flags and OPENCODE_FLAGS."
   },
   "capabilities": [
+    "opencode_rune_rust_wasm_ui",
+    "opencode_v2_5_1_server",
+    "native_minimal_android_webview",
     "autonomous_project_creation",
-    "on_device_compilation",
+    "on_device_apk_compilation",
     "autonomous_apk_installation",
     "app_launching",
     "screen_capture_mediaprojection",
-    "persistent_cognitive_memory"
+    "persistent_cognitive_memory",
+    "home_memory_workspace_and_fts",
+    "native_remind_tool_and_pc_cli",
+    "native_alarms_timers_calendar",
+    "voice_input_and_tts",
+    "media_and_clipboard_control"
   ],
   "projects": {}
 }

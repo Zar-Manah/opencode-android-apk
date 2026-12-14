@@ -16,6 +16,7 @@ import android.os.PowerManager;
 import android.system.Os;
 import android.util.Log;
 
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -25,21 +26,33 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URL;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.zip.GZIPInputStream;
 
-/** OpenCode: Foreground service managing local server, fast asset seeding, and lifecycle. */
+/** OpenCode: Foreground service managing local v2.5.1 engine, OpenCode (Rune) Web runtime, and low-resource lifecycle. */
 public class OpenCodeService extends Service {
 
     private static final String TAG = "OpenCodeService";
     static final int PORT = 4096;
+    static final int RUNE_PORT = 4097;
+    private static final String RUNE_WEB_TAG = "2f3114d433a";
+    static final String SERVER_USER = "opencode";
+    private static volatile String serverPassword = null;
 
     public static final String ACTION_STOP_SERVICE = "com.opencode.android.ACTION_STOP_SERVICE";
     public static final String ACTION_TOGGLE_24_7 = "com.opencode.android.ACTION_TOGGLE_24_7";
@@ -56,7 +69,11 @@ public class OpenCodeService extends Service {
     private final Object lifecycleLock = new Object();
     private final Object serverLock = new Object();
     private final Object factoryLock = new Object();
+    private final Object runeLock = new Object();
     private Process server;
+    private static volatile ServerSocket runeWebServer;
+    private static final ExecutorService runeWebPool = Executors.newCachedThreadPool();
+    static volatile boolean runeWebReady = false;
     private PowerManager.WakeLock wakeLock;
     private NotificationManager notifyManager;
     private volatile File cachedServerDir = null;
@@ -71,6 +88,26 @@ public class OpenCodeService extends Service {
         bootStage = stage;
         bootProgress = pct;
         updateNotification();
+    }
+
+    static synchronized String getServerPassword() {
+        if (serverPassword == null) {
+            byte[] rnd = new byte[24];
+            new SecureRandom().nextBytes(rnd);
+            StringBuilder hex = new StringBuilder(48);
+            for (byte b : rnd) {
+                hex.append(Character.forDigit((b >> 4) & 0xF, 16));
+                hex.append(Character.forDigit(b & 0xF, 16));
+            }
+            serverPassword = hex.toString();
+        }
+        return serverPassword;
+    }
+
+    static String getBasicAuthHeader() {
+        String creds = SERVER_USER + ":" + getServerPassword();
+        return "Basic " + android.util.Base64.encodeToString(
+            creds.getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP);
     }
 
     @Override
@@ -138,6 +175,7 @@ public class OpenCodeService extends Service {
     private void shutdownCleanly() {
         stopping = true;
         stopServer();
+        stopRuneWebServer();
         DeviceBridgeService.stopBridge();
         ScreenCaptureService.stopCapture(this);
         releaseWakeLock();
@@ -245,6 +283,9 @@ public class OpenCodeService extends Service {
         try {
             File home = new File(getFilesDir(), "server-home");
             if (!home.exists()) home.mkdirs();
+            DeviceBridgeService.startBridge(this);
+            Thread runeBoot = new Thread(this::ensureAndStartRuneWeb, "OpenCode-RuneWeb");
+            runeBoot.start();
             synchronized (serverLock) {
                 if (!assetsWarmed) {
                     setStatus(getString(R.string.boot_preparing_engine), 20);
@@ -264,8 +305,12 @@ public class OpenCodeService extends Service {
 
     private void initializeAndBoot() {
         try {
+            fatalError = null;
             File home = new File(getFilesDir(), "server-home");
             if (!home.exists()) home.mkdirs();
+            DeviceBridgeService.startBridge(this);
+            Thread runeBoot = new Thread(this::ensureAndStartRuneWeb, "OpenCode-RuneWeb");
+            runeBoot.start();
 
             synchronized (serverLock) {
                 if (!assetsWarmed || cachedServerDir == null) {
@@ -283,11 +328,13 @@ public class OpenCodeService extends Service {
             setStatus(getString(R.string.boot_starting_server), 80);
             bootServer(cachedServerDir);
 
-            // Fast loopback socket probe until :4096 binds (0.1ms per check, zero HTTP overhead)
+            // Wait for :4096 and :4097 Rune static server
             long t0 = System.currentTimeMillis();
-            while (!stopping && !serverPortOpen() && System.currentTimeMillis() - t0 < 8000L) {
+            while (!stopping && (!serverPortOpen() || !runeWebUp()) && System.currentTimeMillis() - t0 < 15000L) {
                 try { Thread.sleep(60); } catch (InterruptedException ignored) { break; }
             }
+            Log.i(TAG, "boot wait done: server4096=" + serverPortOpen()
+                + " rune4097=" + runeWebUp() + " fatal=" + fatalError);
 
             if (!stopping) {
                 setStatus(getString(is24_7 ? R.string.boot_active_24_7 : R.string.boot_active), 100);
@@ -580,13 +627,14 @@ public class OpenCodeService extends Service {
 
     private void extractTarAsset(String primaryTar, String fallbackGz, File dest, int pctStart, int pctEnd) throws Exception {
         if (!dest.exists()) dest.mkdirs();
-        boolean gz = false;
+        boolean gz;
         InputStream in;
         try {
             in = getAssets().open(primaryTar);
+            gz = primaryTar != null && primaryTar.endsWith(".gz");
         } catch (Exception e1) {
             in = getAssets().open(fallbackGz);
-            gz = true;
+            gz = fallbackGz == null || fallbackGz.endsWith(".gz");
         }
         try (InputStream raw = in) {
             extractTar(raw, gz, dest);
@@ -607,6 +655,7 @@ public class OpenCodeService extends Service {
             }
             File home = new File(getFilesDir(), "server-home");
             if (!home.exists()) home.mkdirs();
+            DeviceBridgeService.startBridge(this);
             File work = new File(Environment.getExternalStorageDirectory(), "OpenCode");
             try {
                 if (!work.exists()) work.mkdirs();
@@ -619,16 +668,19 @@ public class OpenCodeService extends Service {
             }
 
             File nDir = nativeDir();
+            String srvPass = getServerPassword();
             List<String> cmd = new ArrayList<>();
             cmd.add(new File(nDir, "liboc_musl.so").getAbsolutePath());
             cmd.add("--library-path");
             cmd.add(dir.getAbsolutePath());
             cmd.add(new File(nDir, "liboc_opencode.so").getAbsolutePath());
-            cmd.add("web");
+            cmd.add("serve");
             cmd.add("--port");
             cmd.add(String.valueOf(PORT));
             cmd.add("--hostname");
             cmd.add("127.0.0.1");
+            cmd.add("--cors");
+            cmd.add("http://127.0.0.1:" + RUNE_PORT);
 
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(work);
@@ -638,6 +690,14 @@ public class OpenCodeService extends Service {
             env.remove("LD_PRELOAD");
             env.remove("OC_PROC_EXE");
             env.remove("OC_JAVA_HOME");
+            env.put("OPENCODE_SERVER_USERNAME", SERVER_USER);
+            env.put("OPENCODE_SERVER_PASSWORD", srvPass);
+            env.put("OPENCODE_DISABLE_AUTOUPDATE", "1");
+            env.put("OPENCODE_DISABLE_CLAUDE_CODE", "1");
+            env.put("OPENCODE_DISABLE_CLAUDE_CODE_PROMPT", "1");
+            env.put("OPENCODE_DISABLE_FILEWATCHER", "1");
+            env.put("OPENCODE_DISABLE_LSP_DOWNLOAD", "1");
+            env.put("OPENCODE_FLAGS", "home_memory,sqlite_fts");
             env.put("OPENCODE_BRIDGE_TOKEN", DeviceBridgeService.getToken(this));
             env.put("OPENCODE_GRADLE_XMX", optimalGradleXmx());
             env.put("OPENCODE_D8_XMX", optimalD8Xmx());
@@ -684,6 +744,8 @@ public class OpenCodeService extends Service {
                         Log.i(TAG, line);
                         out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
                     }
+                    int code = p.waitFor();
+                    Log.w(TAG, "server exited code=" + code);
                 } catch (Exception ignored) {}
                 serverRunning = false;
                 updateNotification();
@@ -754,10 +816,11 @@ public class OpenCodeService extends Service {
         File wrapBin = new File(nativeDir(), "liboc_wrap.so");
         File cfgReadyLock = new File(home, ".config/opencode/package-lock.json");
         File cfgReadyPlug = new File(home, ".config/opencode/node_modules/@opencode-ai/plugin/dist/index.js");
+        File cfgReadyMemPkg = new File(home, ".config/opencode/plugins/memory/package.json");
         if (BuildConfig.VERSION_NAME.equals(readMarker(assetsMarker))
             && CompatUtils.isSymbolicLink(pcBin) && pcBin.exists()
             && new File(home, ".oc-dispatch.tab").exists()
-            && cfgReadyLock.exists() && cfgReadyPlug.exists()) {
+            && cfgReadyLock.exists() && cfgReadyPlug.exists() && cfgReadyMemPkg.exists()) {
             refreshWorkspaceConfig(home);
             return;
         }
@@ -818,11 +881,34 @@ public class OpenCodeService extends Service {
         try {
             File cfg = new File(home, ".config/opencode");
             if (!cfg.exists()) cfg.mkdirs();
-            copyAssetIfChanged("config/opencode.jsonc", new File(cfg, "opencode.jsonc"));
+            File skillsRoot = new File(cfg, "skills");
+            File plugins = new File(cfg, "plugins");
+            File memPluginDir = new File(plugins, "memory");
+            if (!memPluginDir.exists()) memPluginDir.mkdirs();
+
+            copyAssetIfChanged("plugins/memory/package.json", new File(memPluginDir, "package.json"));
+            copyAssetIfChanged("plugins/memory/index.js", new File(memPluginDir, "index.js"));
+            File legacyPlugin = new File(plugins, "memory.js");
+            if (legacyPlugin.exists()) legacyPlugin.delete();
+
+            try {
+                org.json.JSONObject cfgObj = new org.json.JSONObject(
+                    new String(assetBytes("config/opencode.jsonc"), StandardCharsets.UTF_8));
+                cfgObj.put("plugins", new org.json.JSONArray().put(memPluginDir.getAbsolutePath()));
+                cfgObj.put("skills", new org.json.JSONArray().put(skillsRoot.getAbsolutePath()));
+                cfgObj.put("experimental", new org.json.JSONObject()
+                    .put("home_memory", true)
+                    .put("sqlite_fts", true));
+                writeTextIfChanged(new File(cfg, "opencode.jsonc"), cfgObj.toString(2) + "\n");
+            } catch (Exception cfgEx) {
+                copyAssetIfChanged("config/opencode.jsonc", new File(cfg, "opencode.jsonc"));
+            }
+
             copyAssetIfChanged("config/AGENTS.md", new File(cfg, "AGENTS.md"));
             File dup = new File(home, "AGENTS.md");
             if (dup.exists()) dup.delete();
             ensureMemory(cfg);
+            seedHomeMemoryDoc(home);
 
             File work = new File(Environment.getExternalStorageDirectory(), "OpenCode");
             if (work.exists() && work.canWrite()) {
@@ -830,13 +916,13 @@ public class OpenCodeService extends Service {
                 ensureSymlink(work, new File(home, "OpenCode"));
             }
 
-            File skills = new File(cfg, "skills/android-app-factory");
+            File skills = new File(skillsRoot, "android-app-factory");
             if (!skills.exists()) skills.mkdirs();
             copyAssetIfChanged("skills/android-app-factory/SKILL.md", new File(skills, "SKILL.md"));
 
-            File plugins = new File(cfg, "plugins");
-            if (!plugins.exists()) plugins.mkdirs();
-            copyAssetIfChanged("plugins/memory.js", new File(plugins, "memory.js"));
+            File assistantSkill = new File(skillsRoot, "personal-assistant");
+            if (!assistantSkill.exists()) assistantSkill.mkdirs();
+            copyAssetIfChanged("skills/personal-assistant/SKILL.md", new File(assistantSkill, "SKILL.md"));
 
             // Seed pre-bundled OpenCode plugin dependencies so first boot never blocks on npm registry
             File lockFile = new File(cfg, "package-lock.json");
@@ -984,6 +1070,31 @@ public class OpenCodeService extends Service {
         }
     }
 
+    private void seedHomeMemoryDoc(File home) {
+        try {
+            File memDir = new File(home, ".local/share/opencode/files/memory");
+            if (!memDir.exists()) memDir.mkdirs();
+            File archDoc = new File(memDir, "android-architecture.md");
+            String tag = "<!-- opencode-seed:" + BuildConfig.VERSION_NAME + " -->";
+            String existing = null;
+            if (archDoc.exists()) {
+                byte[] b = fileBytes(archDoc);
+                if (b != null) existing = new String(b, StandardCharsets.UTF_8);
+            }
+            if (existing != null && existing.startsWith(tag)) return;
+            String body = tag + "\n"
+                + "# OpenCode Android Architecture (" + BuildConfig.VERSION_NAME + ")\n\n"
+                + "- **Frontend UI (Rune)**: Official compiled OpenCode (Rune) Rust/WASM client (`apps/web`, unpacked under `" + new File(getFilesDir(), "rune-web").getAbsolutePath() + "`) served on `http://127.0.0.1:" + RUNE_PORT + "` inside a fullscreen Android `WebView` with native voice input & TTS (`AndroidBridge` + `mobile-enhancer.js`).\n"
+                + "- **Backend Engine**: OpenCode `v2.5.1` ARM64 (`liboc_musl.so` + `liboc_opencode.so`) on `http://127.0.0.1:" + PORT + "` (`--cors http://127.0.0.1:" + RUNE_PORT + "`), HOME = `" + home.getAbsolutePath() + "`\n"
+                + "- **Workspace**: `/storage/emulated/0/OpenCode` (`~/OpenCode`)\n"
+                + "- **Toolchain**: Non-blocking background extraction into `$HOME/toolchain` (JDK 21), `$HOME/android-sdk` (SDK 35, `35.0.0` / `34.0.0`), `$HOME/.gradle`, and `bin/wrap/*` wrappers.\n"
+                + "- **Device Bridge (`127.0.0.1:4399`)**: authenticated via `OPENCODE_BRIDGE_TOKEN` / `~/.bridge-token`; exposed to CLI via `pc` (`pc install` via `PackageInstaller` + `InstallResultReceiver`, `pc shot`, `pc open`, `pc shell`, `pc notify`) and directly via native tools (`remind`, `memory`).\n"
+                + "- **Personal Assistant**: Use the `remind` tool (`action=\"add\"`, `title`, `delay` like `15m` or `600`, `note`) or `pc remind add`, plus `pc alarm`, `pc timer`, `pc calendar`, `pc dial`, `pc sms`, `pc mail`, `pc map`, `pc share`, `pc search`, `pc speak`, `pc media`, `pc clip`, `pc status`, `pc notify`, `pc shot`.\n"
+                + "- **Memory System**: Structured persistent memory in `~/.config/opencode/memory/memory.json` via the `memory` tool (`.bak` + `journal.jsonl` + snapshots + NREM dream), paired with OpenCode `home_memory` files in `~/.local/share/opencode/files/memory/` and `sqlite_fts` session search.\n";
+            writeTextIfChanged(archDoc, body);
+        } catch (Exception ignored) {}
+    }
+
     private void ensureMemory(File cfg) {
         try {
             File memDir = new File(cfg, "memory");
@@ -1050,7 +1161,15 @@ public class OpenCodeService extends Service {
 
     /** Extracts a GNU/USTAR tar (plain or gzip) safely using a single reusable I/O buffer (zero GC storm). */
     private void extractTar(InputStream raw, boolean gz, File dest) throws Exception {
-        InputStream in = gz ? new GZIPInputStream(raw, 262144) : new java.io.BufferedInputStream(raw, 524288);
+        BufferedInputStream buffered = new BufferedInputStream(raw, 524288);
+        if (!gz) {
+            buffered.mark(4);
+            int b0 = buffered.read();
+            int b1 = buffered.read();
+            buffered.reset();
+            if (b0 == 0x1F && b1 == 0x8B) gz = true;
+        }
+        InputStream in = gz ? new GZIPInputStream(buffered, 262144) : buffered;
         byte[] h = new byte[512];
         byte[] ioBuf = new byte[262144];
         String pendingName = null;
@@ -1191,6 +1310,186 @@ public class OpenCodeService extends Service {
         } catch (Exception ignored) {}
     }
 
+    static boolean runeWebUp() {
+        try (java.net.Socket s = new java.net.Socket()) {
+            s.connect(new java.net.InetSocketAddress("127.0.0.1", RUNE_PORT), 150);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void ensureAndStartRuneWeb() {
+        synchronized (runeLock) {
+            if (stopping) return;
+            try {
+                File webRoot = new File(getFilesDir(), "rune-web");
+                File marker = new File(webRoot, ".rune-web.ver");
+                String expected = BuildConfig.VERSION_CODE + "-" + RUNE_WEB_TAG;
+                if (!expected.equals(readMarker(marker))
+                    || !new File(webRoot, "index.html").exists()
+                    || !new File(webRoot, "app_bg.wasm").exists()
+                    || !new File(webRoot, "android-boot.js").exists()) {
+                    if (webRoot.exists()) deleteDirQuiet(webRoot);
+                    extractTarAsset("rune-web.tar", "rune-web.tar.gz", webRoot, -1, -1);
+                    writeMarker(marker, expected);
+                    Log.i(TAG, "Rune web unpacked to " + webRoot.getAbsolutePath());
+                }
+                startRuneWebServer(webRoot);
+            } catch (Exception e) {
+                Log.e(TAG, "Rune Web init failed", e);
+                deleteDirQuiet(new File(getFilesDir(), "rune-web"));
+                fatalError = getString(R.string.boot_engine_launch_failed, String.valueOf(e.getMessage()));
+            }
+        }
+    }
+
+    private static void deleteDirQuiet(File f) {
+        if (f == null || !f.exists()) return;
+        File[] children = f.listFiles();
+        if (children != null) {
+            for (File c : children) deleteDirQuiet(c);
+        }
+        f.delete();
+    }
+
+    private void startRuneWebServer(File webRoot) throws Exception {
+        if (runeWebServer != null && !runeWebServer.isClosed() && runeWebUp()) {
+            runeWebReady = true;
+            return;
+        }
+        stopRuneWebServer();
+        final String rootCanon = webRoot.getCanonicalPath();
+        final ServerSocket ss = new ServerSocket();
+        ss.setReuseAddress(true);
+        ss.bind(new java.net.InetSocketAddress(InetAddress.getByName("127.0.0.1"), RUNE_PORT), 128);
+        runeWebServer = ss;
+        runeWebReady = true;
+        Thread acceptThread = new Thread(() -> {
+            while (runeWebServer == ss && !ss.isClosed()) {
+                try {
+                    Socket s = ss.accept();
+                    runeWebPool.execute(() -> serveRuneConnection(s, webRoot, rootCanon));
+                } catch (Exception ignored) {
+                    if (ss.isClosed()) break;
+                }
+            }
+        }, "OpenCode-RuneAccept");
+        acceptThread.setDaemon(true);
+        acceptThread.start();
+        Log.i(TAG, "Rune web static server ready on http://127.0.0.1:" + RUNE_PORT);
+    }
+
+    private static void stopRuneWebServer() {
+        runeWebReady = false;
+        ServerSocket ss = runeWebServer;
+        runeWebServer = null;
+        if (ss != null) {
+            try { ss.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private static String mimeForRune(String path) {
+        String p = path.toLowerCase(Locale.US);
+        if (p.endsWith(".html")) return "text/html; charset=utf-8";
+        if (p.endsWith(".js") || p.endsWith(".mjs")) return "text/javascript; charset=utf-8";
+        if (p.endsWith(".wasm")) return "application/wasm";
+        if (p.endsWith(".css")) return "text/css; charset=utf-8";
+        if (p.endsWith(".json")) return "application/json; charset=utf-8";
+        if (p.endsWith(".webmanifest")) return "application/manifest+json; charset=utf-8";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".otf")) return "font/otf";
+        if (p.endsWith(".ttf")) return "font/ttf";
+        if (p.endsWith(".svg") || p.endsWith(".body")) return "image/svg+xml; charset=utf-8";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".wav")) return "audio/wav";
+        if (p.endsWith(".mp3")) return "audio/mpeg";
+        if (p.endsWith(".ogg")) return "audio/ogg";
+        if (p.endsWith(".dic") || p.endsWith(".aff")) return "text/plain; charset=utf-8";
+        if (p.endsWith(".md")) return "text/markdown; charset=utf-8";
+        return "application/octet-stream";
+    }
+
+    private static void serveRuneConnection(Socket s, File webRoot, String rootCanon) {
+        try (Socket sock = s) {
+            sock.setSoTimeout(15000);
+            InputStream in = sock.getInputStream();
+            OutputStream out = sock.getOutputStream();
+            byte[] buf = new byte[32768];
+            while (true) {
+                String reqLine = readAsciiLine(in);
+                if (reqLine == null || reqLine.isEmpty()) break;
+                boolean keepAlive = true;
+                String line;
+                while ((line = readAsciiLine(in)) != null && !line.isEmpty()) {
+                    if (line.regionMatches(true, 0, "Connection:", 0, 11)
+                        && line.toLowerCase(Locale.US).contains("close")) {
+                        keepAlive = false;
+                    }
+                }
+                String[] parts = reqLine.split(" ");
+                if (parts.length < 2) break;
+                String method = parts[0].toUpperCase(Locale.US);
+                String rawUrl = parts[1];
+                int q = rawUrl.indexOf('?');
+                String pathPart = q >= 0 ? rawUrl.substring(0, q) : rawUrl;
+                try {
+                    pathPart = URLDecoder.decode(pathPart, "UTF-8");
+                } catch (Exception ignored) {}
+                if ("/".equals(pathPart) || pathPart.isEmpty()) pathPart = "/index.html";
+                if (pathPart.startsWith("/")) pathPart = pathPart.substring(1);
+
+                File target = new File(webRoot, pathPart);
+                String canon = target.getCanonicalPath();
+                if (!canon.startsWith(rootCanon + File.separator) || !target.isFile()) {
+                    byte[] msg = "Not Found".getBytes(StandardCharsets.UTF_8);
+                    String hdr = "HTTP/1.1 404 Not Found\r\nContent-Length: " + msg.length
+                        + "\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: "
+                        + (keepAlive ? "keep-alive" : "close") + "\r\n\r\n";
+                    out.write(hdr.getBytes(StandardCharsets.US_ASCII));
+                    if (!"HEAD".equals(method)) out.write(msg);
+                    out.flush();
+                    if (!keepAlive) break;
+                    continue;
+                }
+
+                long len = target.length();
+                String mime = mimeForRune(pathPart);
+                String cache = (pathPart.equals("index.html") || pathPart.startsWith("boot") || pathPart.equals("android-boot.js"))
+                    ? "no-store"
+                    : "public, max-age=86400";
+                String hdr = "HTTP/1.1 200 OK\r\n"
+                    + "Content-Type: " + mime + "\r\n"
+                    + "Content-Length: " + len + "\r\n"
+                    + "Cache-Control: " + cache + "\r\n"
+                    + "Access-Control-Allow-Origin: *\r\n"
+                    + "Connection: " + (keepAlive ? "keep-alive" : "close") + "\r\n\r\n";
+                out.write(hdr.getBytes(StandardCharsets.US_ASCII));
+                if (!"HEAD".equals(method)) {
+                    try (FileInputStream fis = new FileInputStream(target)) {
+                        int n;
+                        while ((n = fis.read(buf)) != -1) out.write(buf, 0, n);
+                    }
+                }
+                out.flush();
+                if (!keepAlive) break;
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static String readAsciiLine(InputStream in) throws Exception {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(128);
+        int b;
+        while ((b = in.read()) != -1) {
+            if (b == '\r') continue;
+            if (b == '\n') break;
+            baos.write(b);
+            if (baos.size() > 8192) break;
+        }
+        if (b == -1 && baos.size() == 0) return null;
+        return new String(baos.toByteArray(), StandardCharsets.US_ASCII);
+    }
+
     static boolean serverPortOpen() {
         try (java.net.Socket s = new java.net.Socket()) {
             s.connect(new java.net.InetSocketAddress("127.0.0.1", PORT), 150);
@@ -1204,9 +1503,10 @@ public class OpenCodeService extends Service {
         if (!serverPortOpen()) return false;
         try {
             HttpURLConnection c = (HttpURLConnection)
-                new URL("http://127.0.0.1:" + PORT + "/").openConnection();
+                new URL("http://127.0.0.1:" + PORT + "/api/info").openConnection();
             c.setConnectTimeout(1500);
             c.setReadTimeout(1500);
+            c.setRequestProperty("Authorization", getBasicAuthHeader());
             int code = c.getResponseCode();
             c.disconnect();
             return code >= 200 && code < 500;
@@ -1263,6 +1563,7 @@ public class OpenCodeService extends Service {
     @Override
     public void onDestroy() {
         stopServer();
+        stopRuneWebServer();
         DeviceBridgeService.stopBridge();
         releaseWakeLock();
         super.onDestroy();

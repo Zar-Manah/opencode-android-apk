@@ -2,6 +2,25 @@
 
 All notable changes to this unofficial Android port (`Zar-Manah/opencode-android-apk`) are documented in this file.
 
+## [5.0.5] - 2026-12-15
+
+### Added
+- **Official OpenCode (Rune) Client Integration**: Replaced the legacy web client with the compiled **OpenCode (Rune)** Rust/WASM frontend (`anomalyco/opencode-rune`, `apps/web` `2f3114d433a`), unpacked into private app storage (`rune-web`) and served over loopback `http://127.0.0.1:4097` inside a fullscreen Android `WebView` with CSP-safe pre-boot configuration (`android-boot.js`).
+- **Upgraded Local Engine (`v2.5.1`)**: Updated bundled native `arm64-v8a` OpenCode server (`127.0.0.1:4096`) with `--cors http://127.0.0.1:4097`, `home_memory`, and `sqlite_fts` session search.
+- **Native Personal Assistant Capabilities**: Added local `ReminderReceiver` + `AlarmManager` persistent reminders (`remind` tool and `pc remind`), Clock alarms/timers (`pc alarm`, `pc timer`), Calendar intents (`pc calendar`), HITL dial/SMS/email/map/share/search intents, native Android `TextToSpeech` (`pc speak`), media playback (`pc media`), clipboard (`pc clip`), and live telemetry (`pc status`) plus `personal-assistant` skill.
+- **Last-Session Resume**: Persists `last_session_id` across restarts via `SharedPreferences` and `AndroidBridge.saveLastSession` (falling back to the latest `/api/session` entry or creating a fresh session on first launch).
+- **Updated Dual Memory Plugin**: Migrated memory plugin to `plugins/memory/index.js` + `package.json` paired with `home_memory` (`android-architecture.md` seed doc auto-migrated for `v5.0.5`).
+- **Reproducible Asset Bundle**: Updated `scripts/fetch-assets.sh` and `scripts/build.sh` for `opencode-build-assets-v5.0.5.tar.gz` (including `rune-web.tar.gz`).
+
+### Changed
+- **Single Native Big Send/Stop Button**: Removed the duplicate mini floating send button; after Android voice dictation finishes, the soft keyboard stays suppressed (`suppressKeyboard`) while Rune displays its native bottom rectangular `Send`/`Stop` bar directly.
+- **Clean Edge-to-Edge WindowInsets**: Consumed `WindowInsets` (`WindowInsets.CONSUMED` / `consumeSystemWindowInsets()`) in `MainActivity` and `SetupActivity` to prevent duplicate top/bottom padding in Android 15+ WebViews (`viewport-fit=cover`), matching `#080808` across `outer`, status bar, and navigation bar.
+- **Robust TAR/GZIP Asset Extraction**: Updated `ensureAndStartRuneWeb()` to load `assets/rune-web.tar` (AGP-decompressed from `rune-web.tar.gz`), repacked the archive in clean GNU tar format, and added extension + `0x1F 0x8B` magic-byte detection in `extractTarAsset()` / `extractTar()`.
+
+### Removed
+- Removed 30+ unused legacy UI strings (including obsolete native assistant dialog placeholders), dead `MainActivity` helpers (`buildRuneHudBar()`, `buildAuthToken()`, `encodeUrlSafeBase64()`), and orphaned `ic_hud_menu.xml`.
+- Removed legacy `plugins/memory.js` (replaced by `plugins/memory/`).
+
 ## [3.0.0] - 2026-12-03
 
 ### Added

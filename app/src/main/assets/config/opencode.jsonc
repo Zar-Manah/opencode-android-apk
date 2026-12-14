@@ -27,5 +27,12 @@
   },
   "instructions": [
     "AGENTS.md"
-  ]
+  ],
+  "skills": [
+    "~/.config/opencode/skills"
+  ],
+  "experimental": {
+    "home_memory": true,
+    "sqlite_fts": true
+  }
 }

@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# pc: authenticated device control CLI using bundled Bun/fetch runtime (zero curl dependency).
+# pc: authenticated device & personal-assistant CLI using bundled Bun runtime + localhost HTTP (zero curl dependency).
 unset LD_LIBRARY_PATH
 SELF_DIR=$(cd "$(dirname "$0")" && pwd)
 if [ -f "$SELF_DIR/../.oc-dispatch.tab" ] || [ -d "$SELF_DIR/../toolchain/usr" ]; then
@@ -25,7 +25,6 @@ A3="${4:-}"
 A4="${5:-}"
 A5="${6:-}"
 
-# Resolve relative APK path for install before passing to bridge server process
 if [ "$CMD" = "install" ] && [ -n "$A1" ]; then
   case "$A1" in
     /*) ;;
@@ -41,22 +40,28 @@ if [ "$CMD" = "install" ] && [ -n "$A1" ]; then
   esac
 fi
 
-if [ "$CMD" = "shell" ]; then
+if [ "$CMD" = "shell" ] && [ $# -ge 2 ]; then
   shift 1 2>/dev/null || true
   A1="$*"
 fi
 
 if [ -x "$S/ld-musl-aarch64.so.1" ] && [ -f "$S/opencode" ]; then
-  PC_CMD="$CMD" PC_A1="$A1" PC_A2="$A2" PC_TOK="$TOK" \
+  PC_CMD="$CMD" PC_A1="$A1" PC_A2="$A2" PC_A3="$A3" PC_A4="$A4" PC_A5="$A5" PC_TOK="$TOK" PC_HOME="$H" \
   BUN_BE_BUN=1 "$S/ld-musl-aarch64.so.1" --library-path "$S" "$S/opencode" -e '
 const fs = require("node:fs");
+const http = require("node:http");
 const e = process.env;
 const cmd = e.PC_CMD || "";
-const tok = e.PC_TOK || "";
+let tok = (e.PC_TOK || "").trim();
+if (!tok && e.PC_HOME) {
+  try { tok = fs.readFileSync(e.PC_HOME + "/.bridge-token", "utf8").trim(); } catch {}
+}
 const a1 = e.PC_A1 || "";
 const a2 = e.PC_A2 || "";
-const base = "http://127.0.0.1:4399";
-const q = (k, v) => encodeURIComponent(k) + "=" + encodeURIComponent(v);
+const a3 = e.PC_A3 || "";
+const a4 = e.PC_A4 || "";
+const a5 = e.PC_A5 || "";
+const q = (k, v) => encodeURIComponent(k) + "=" + encodeURIComponent(v || "");
 
 let route = "";
 switch (cmd) {
@@ -67,31 +72,91 @@ switch (cmd) {
   case "shell": route = "/shell?" + q("c", a1); break;
   case "notify": route = "/notify?" + q("m", a1) + "&" + q("t", a2); break;
   case "list": route = "/list?" + q("f", a1); break;
+  case "remind": {
+    const sub = (a1 || "list").toLowerCase();
+    if (sub === "add") {
+      route = "/remind?" + q("a", "add") + "&" + q("t", a2) + "&" + q("in", a3 || "60") + "&" + q("n", a4);
+    } else if (sub === "at") {
+      route = "/remind?" + q("a", "add") + "&" + q("t", a2) + "&" + q("at", a3) + "&" + q("n", a4);
+    } else if (sub === "done" || sub === "del" || sub === "delete") {
+      route = "/remind?" + q("a", sub) + "&" + q("id", a2);
+    } else if (sub === "snooze") {
+      route = "/remind?" + q("a", "snooze") + "&" + q("id", a2) + "&" + q("in", a3 || "600");
+    } else if (sub === "list" || sub === "all") {
+      route = "/remind?" + q("a", sub);
+    } else {
+      // Allow shorthand: pc remind "Title" [delay] [note]
+      route = "/remind?" + q("a", "add") + "&" + q("t", a1) + "&" + q("in", a2 || "60") + "&" + q("n", a3);
+    }
+    break;
+  }
+  case "alarm":
+    route = (a1 === "show" || !a1)
+      ? "/alarm"
+      : "/alarm?" + q("h", a1) + "&" + q("m", a2 || "0") + "&" + q("msg", a3);
+    break;
+  case "timer":
+    route = "/timer?" + q("s", a1) + "&" + q("msg", a2);
+    break;
+  case "calendar":
+    route = "/calendar?" + q("t", a1) + "&" + q("start", a2) + "&" + q("end", a3) + "&" + q("loc", a4) + "&" + q("desc", a5);
+    break;
+  case "dial": route = "/dial?" + q("n", a1); break;
+  case "sms": route = "/sms?" + q("n", a1) + "&" + q("m", a2); break;
+  case "mail": route = "/mail?" + q("to", a1) + "&" + q("s", a2) + "&" + q("b", a3); break;
+  case "map": route = "/map?" + q("q", a1); break;
+  case "share": route = "/share?" + q("t", a1) + "&" + q("s", a2); break;
+  case "search": route = "/search?" + q("q", a1); break;
+  case "speak": route = "/speak?" + q("m", a1) + "&" + q("lang", a2); break;
+  case "media": route = "/media?" + q("a", a1 || "toggle"); break;
+  case "clip": route = a1 ? ("/clip?" + q("m", a1)) : "/clip"; break;
+  case "status": route = "/status"; break;
   default:
-    console.log("usage: pc ping|shot [png]|open pkg|install apk|shell cmd|notify msg [title]|list [f]");
+    console.log("usage: pc <ping|shot|open|install|shell|notify|list|remind|alarm|timer|calendar|dial|sms|mail|map|share|search|speak|media|clip|status>");
     process.exit(cmd ? 1 : 0);
 }
 
-try {
-  const sig = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(130000) : undefined;
-  const res = await fetch(base + route, { headers: { "X-Bridge-Token": tok }, signal: sig });
-  if (cmd === "shot") {
-    if (!res.ok) {
-      console.error(await res.text());
-      process.exit(1);
-    }
-    const out = a1 || "shot.png";
-    fs.writeFileSync(out, Buffer.from(await res.arrayBuffer()));
-    console.log(out);
-  } else {
-    const txt = await res.text();
-    process.stdout.write(txt.endsWith("\n") ? txt : txt + "\n");
-    if (!res.ok) process.exit(1);
+const req = http.request(
+  {
+    hostname: "127.0.0.1",
+    port: 4399,
+    path: route,
+    method: "GET",
+    headers: { "X-Bridge-Token": tok },
+    timeout: 130000,
+  },
+  (res) => {
+    const chunks = [];
+    res.on("data", (c) => chunks.push(c));
+    res.on("end", () => {
+      const buf = Buffer.concat(chunks);
+      const ok = res.statusCode && res.statusCode < 400;
+      if (cmd === "shot") {
+        if (!ok) {
+          console.error(buf.toString("utf8"));
+          process.exit(1);
+        }
+        const out = a1 || "shot.png";
+        fs.writeFileSync(out, buf);
+        console.log(out);
+      } else {
+        const txt = buf.toString("utf8");
+        process.stdout.write(txt.endsWith("\n") ? txt : txt + "\n");
+        if (!ok) process.exit(1);
+      }
+    });
   }
-} catch (err) {
+);
+req.on("timeout", () => {
+  console.error("bridge error: request timeout");
+  req.destroy();
+  process.exit(1);
+});
+req.on("error", (err) => {
   console.error("bridge error:", err && err.message ? err.message : String(err));
   process.exit(1);
-}
+});
+req.end();
 '
   exit $?
 fi

@@ -1,39 +1,54 @@
 package com.opencode.android;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.ClipDrawable;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
+import android.speech.RecognizerIntent;
+import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputConnectionWrapper;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.HttpAuthHandler;
 import android.webkit.JavascriptInterface;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebViewDatabase;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
 import org.json.JSONArray;
@@ -49,34 +64,64 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** OpenCode: Universal Android WebView host with live startup progress and safe external handling. */
+/** OpenCode: Native Android host for OpenCode (Rune) + local engine & personal assistant bridge. */
 public class MainActivity extends Activity {
 
     private static final String TAG = "OpenCodeMain";
-    static final String SERVER_URL = "http://127.0.0.1:4096/";
+    static final String SERVER_URL = "http://127.0.0.1:4097/";
+    private static final int REQ_FILE = 1001;
+    private static final int REQ_VOICE = 1002;
+    private static final String PREF_TTS_REPLIES = "pref_tts_replies";
+    private static final String PREF_LAST_SESSION_ID = "last_session_id";
 
     private WebView web;
     private View splash;
     private ProgressBar progressBar;
     private TextView progressLabel;
+    private ImageButton ttsStopBtn;
     private volatile boolean loaded;
     private volatile boolean splashDismissed;
+    private volatile boolean ttsRepliesEnabled;
+    private volatile long suppressImeUntilMs = 0L;
     private ValueCallback<Uri[]> fileCallback;
     private final AtomicBoolean waitingForServer = new AtomicBoolean(false);
     private volatile String lastChatUrl = null;
     private volatile String cachedMobileScript = null;
     private volatile String cachedWorkspacePath = null;
+    private volatile String pendingSharedPrompt = null;
+    private volatile String pendingShortcutAction = null;
 
-    private static String encodeDirSlug(String path) {
-        if (path == null || path.isEmpty()) return "";
+    private static String stripQuery(String url) {
+        if (url == null) return "";
+        int q = url.indexOf('?');
+        return q >= 0 ? url.substring(0, q) : url;
+    }
+
+    private static String buildSessionUrl(String sessionId) {
         try {
-            return android.util.Base64.encodeToString(path.getBytes(StandardCharsets.UTF_8),
-                android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP).trim();
+            String server = "http://127.0.0.1:" + OpenCodeService.PORT;
+            String pass = OpenCodeService.getServerPassword();
+            String lang = Locale.getDefault().getLanguage();
+            String uiLang = "es".equalsIgnoreCase(lang) ? "es" : "en";
+            StringBuilder sb = new StringBuilder();
+            sb.append("http://127.0.0.1:").append(OpenCodeService.RUNE_PORT).append("/?server=")
+                .append(URLEncoder.encode(server, "UTF-8"))
+                .append("&password=").append(URLEncoder.encode(pass, "UTF-8"))
+                .append("&language=").append(uiLang);
+            if (sessionId != null && !sessionId.isEmpty()) {
+                sb.append("&session=").append(URLEncoder.encode(sessionId, "UTF-8"));
+            }
+            return sb.toString();
         } catch (Exception e) {
-            return "";
+            return "http://127.0.0.1:" + OpenCodeService.RUNE_PORT + "/?server=http://127.0.0.1:"
+                + OpenCodeService.PORT;
         }
     }
 
@@ -179,6 +224,7 @@ public class MainActivity extends Activity {
                     .put("factoryReady", OpenCodeService.factoryReady)
                     .put("progress", OpenCodeService.bootProgress)
                     .put("stage", OpenCodeService.bootStage)
+                    .put("engineVersion", "v2.5.1")
                     .toString();
             } catch (Exception e) {
                 return "{\"factoryReady\":true}";
@@ -189,6 +235,65 @@ public class MainActivity extends Activity {
         public void notifyUiReady() {
             OpenCodeService.uiFirstPaintReady = true;
             runOnUiThread(MainActivity.this::dismissSplashOnce);
+        }
+
+        @JavascriptInterface
+        public void saveLastSession(final String sessionId) {
+            saveLastSessionId(sessionId);
+        }
+
+        @JavascriptInterface
+        public boolean isTtsEnabled() {
+            return ttsRepliesEnabled;
+        }
+
+        @JavascriptInterface
+        public void speakReply(final String text) {
+            if (!ttsRepliesEnabled || text == null || text.trim().isEmpty()) return;
+            new Thread(() -> {
+                try {
+                    DeviceBridgeService.handleSpeak(text, Locale.getDefault().toLanguageTag());
+                    runOnUiThread(() -> {
+                        if (ttsStopBtn != null) ttsStopBtn.setVisibility(View.VISIBLE);
+                    });
+                } catch (Exception ignored) {}
+            }, "OpenCode-TTS").start();
+        }
+
+        @JavascriptInterface
+        public void startVoice() {
+            runOnUiThread(MainActivity.this::launchVoiceInput);
+        }
+
+        @JavascriptInterface
+        public void suppressKeyboard(final int ms) {
+            suppressImeUntilMs = SystemClock.uptimeMillis() + Math.max(0, ms);
+            runOnUiThread(() -> {
+                if (web != null) {
+                    try {
+                        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                        if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void tapCanvasCss(final float cssX, final float cssY) {
+            runOnUiThread(() -> {
+                if (web == null || isFinishing() || isDestroyed()) return;
+                float scale = getResources().getDisplayMetrics().density;
+                if (scale <= 0f) scale = 1f;
+                float vx = cssX * scale;
+                float vy = cssY * scale;
+                long downTime = SystemClock.uptimeMillis();
+                MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, vx, vy, 0);
+                MotionEvent up = MotionEvent.obtain(downTime, downTime + 25, MotionEvent.ACTION_UP, vx, vy, 0);
+                web.dispatchTouchEvent(down);
+                web.dispatchTouchEvent(up);
+                down.recycle();
+                up.recycle();
+            });
         }
 
         private void notifyProjectError(final String msg) {
@@ -204,35 +309,43 @@ public class MainActivity extends Activity {
         }
 
         private void openDirSessionAsync(File pDir, String clean, boolean preferExisting) throws Exception {
-            String encodedDir = URLEncoder.encode(pDir.getAbsolutePath(), "UTF-8");
+            String dirPath = pDir.getAbsolutePath();
             String id = null;
             if (preferExisting) {
                 try {
-                    String listRes = http("http://127.0.0.1:4096/session?directory=" + encodedDir, null);
-                    JSONArray arr = new JSONArray(listRes);
-                    long bestTime = -1;
-                    for (int i = 0; i < arr.length(); i++) {
-                        JSONObject s = arr.getJSONObject(i);
-                        long t = s.optJSONObject("time") != null
-                            ? s.optJSONObject("time").optLong("updated", 0) : 0;
-                        if (t >= bestTime) {
-                            bestTime = t;
-                            id = s.optString("id", null);
+                    String listRes = http("http://127.0.0.1:4096/api/session", null);
+                    JSONObject wrap = new JSONObject(listRes);
+                    JSONArray arr = wrap.optJSONArray("data");
+                    if (arr != null) {
+                        long bestTime = -1;
+                        for (int i = 0; i < arr.length(); i++) {
+                            JSONObject s = arr.getJSONObject(i);
+                            JSONObject loc = s.optJSONObject("location");
+                            String sDir = loc != null ? loc.optString("directory", "") : "";
+                            if (!dirPath.equals(sDir)) continue;
+                            long t = s.optJSONObject("time") != null
+                                ? s.optJSONObject("time").optLong("updated", 0) : 0;
+                            if (t >= bestTime) {
+                                bestTime = t;
+                                id = s.optString("id", null);
+                            }
                         }
                     }
                 } catch (Exception ignored) {}
             }
 
             if (id == null || id.isEmpty()) {
-                JSONObject payload = new JSONObject().put("title", "Chat");
+                JSONObject payload = new JSONObject()
+                    .put("title", clean != null && !clean.isEmpty() ? clean : "Chat")
+                    .put("location", new JSONObject().put("directory", dirPath));
                 Exception lastErr = null;
                 for (int attempt = 0; attempt < 15; attempt++) {
                     try {
-                        String sessRes = http("http://127.0.0.1:4096/session?directory=" + encodedDir,
-                            payload.toString());
+                        String sessRes = http("http://127.0.0.1:4096/api/session", payload.toString());
                         JSONObject obj = new JSONObject(sessRes);
-                        id = obj.getString("id");
-                        break;
+                        JSONObject data = obj.optJSONObject("data");
+                        id = data != null ? data.optString("id", null) : obj.optString("id", null);
+                        if (id != null && !id.isEmpty()) break;
                     } catch (Exception e) {
                         lastErr = e;
                         try { Thread.sleep(350); } catch (InterruptedException ie) { break; }
@@ -243,9 +356,8 @@ public class MainActivity extends Activity {
                 }
             }
 
-            String dirSlug = encodeDirSlug(pDir.getAbsolutePath());
-            final String targetUrl = "http://127.0.0.1:4096/" + dirSlug + "/session/" + id;
-            lastChatUrl = targetUrl;
+            lastChatUrl = buildSessionUrl(id);
+            final String targetUrl = lastChatUrl;
             runOnUiThread(() -> {
                 if (web != null) {
                     web.evaluateJavascript(
@@ -254,7 +366,7 @@ public class MainActivity extends Activity {
                         null);
                     web.postDelayed(() -> {
                         if (web != null) web.loadUrl(targetUrl);
-                    }, 40);
+                    }, 60);
                 }
             });
         }
@@ -284,41 +396,105 @@ public class MainActivity extends Activity {
         if (web == null) return;
         String js = getMobileScript();
         if (!js.isEmpty()) web.evaluateJavascript(js, null);
+        deliverPendingPromptOrAction();
     }
 
-    private WebResourceResponse handleIntercept(Uri uri) {
-        if (uri == null || uri.getPath() == null) return null;
+    private void deliverPendingPromptOrAction() {
+        if (web == null) return;
+        final String shared = pendingSharedPrompt;
+        if (shared != null && !shared.isEmpty()) {
+            web.evaluateJavascript(
+                "(function(){ return !!(window._ocInsertPrompt && window._ocInsertPrompt("
+                    + JSONObject.quote(shared) + ", false)); })()",
+                res -> {
+                    if ("true".equals(res)) pendingSharedPrompt = null;
+                });
+        }
+        final String act = pendingShortcutAction;
+        if (act != null && !act.isEmpty()) {
+            pendingShortcutAction = null;
+            if ("voice".equals(act)) {
+                launchVoiceInput();
+            } else if ("new_session".equals(act)) {
+                web.evaluateJavascript("window._ocOpenNewSession && window._ocOpenNewSession();", null);
+            }
+        }
+    }
+
+    private static boolean isLocalOpenCodeUri(Uri uri) {
+        if (uri == null) return false;
+        String host = uri.getHost();
+        if (!"127.0.0.1".equals(host) && !"localhost".equals(host)) return false;
+        int p = uri.getPort();
+        return p == OpenCodeService.PORT || p == OpenCodeService.RUNE_PORT;
+    }
+
+    private static void deleteDirRecursive(File f) {
+        if (f == null || !f.exists()) return;
+        File[] children = f.listFiles();
+        if (children != null) {
+            for (File c : children) deleteDirRecursive(c);
+        }
+        f.delete();
+    }
+
+    private void disableAndCleanServiceWorkers() {
+        try {
+            ServiceWorkerController swc = ServiceWorkerController.getInstance();
+            swc.getServiceWorkerWebSettings().setAllowContentAccess(false);
+            swc.setServiceWorkerClient(new ServiceWorkerClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                    Uri u = request != null ? request.getUrl() : null;
+                    if (u != null && isLocalOpenCodeUri(u)) {
+                        String p = u.getPath();
+                        if ("/sw.js".equals(p) || "/registerSW.js".equals(p)) {
+                            byte[] empty = "/* sw disabled */\n".getBytes(StandardCharsets.UTF_8);
+                            return new WebResourceResponse("application/javascript", "UTF-8", 200, "OK",
+                                corsHeaders(), new ByteArrayInputStream(empty));
+                        }
+                    }
+                    return null;
+                }
+            });
+        } catch (Exception e) {
+            Log.w(TAG, "ServiceWorkerController setup: " + e.getMessage());
+        }
+    }
+
+    private WebResourceResponse handleIntercept(WebResourceRequest request, Uri uri) {
+        if (uri == null || uri.getPath() == null || !isLocalOpenCodeUri(uri)) return null;
         String path = uri.getPath();
+        String method = request != null && request.getMethod() != null
+            ? request.getMethod().toUpperCase(Locale.US) : "GET";
+
+        if (!"GET".equals(method) && !"HEAD".equals(method)) {
+            return null;
+        }
+
+        // Disable ServiceWorker in Android WebView so requests always hit loopback directly
+        if ("GET".equals(method) && ("/sw.js".equals(path) || "/registerSW.js".equals(path))) {
+            byte[] js = "/* sw disabled in WebView */\n".getBytes(StandardCharsets.UTF_8);
+            return new WebResourceResponse("application/javascript", "UTF-8", 200, "OK",
+                corsHeaders(), new ByteArrayInputStream(js));
+        }
+
+        if ("GET".equals(method) && "/_oc_app_logo.png".equals(path)) {
+            byte[] png = readDrawableBytes(R.drawable.ic_foreground);
+            if (png != null) {
+                Map<String, String> h = new HashMap<>();
+                h.put("Cache-Control", "max-age=86400");
+                return new WebResourceResponse("image/png", null, 200, "OK",
+                    h, new ByteArrayInputStream(png));
+            }
+        }
+
         File workDir = workspaceDir();
         String workPath = workDir.getAbsolutePath();
 
-        if (path.equals("/path")) {
-            try {
-                String fullUrl = "http://127.0.0.1:4096/path" + (uri.getQuery() != null ? "?" + uri.getQuery() : "");
-                HttpURLConnection conn = (HttpURLConnection) new URL(fullUrl).openConnection();
-                conn.setConnectTimeout(2500);
-                conn.setReadTimeout(2500);
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                try (InputStream is = conn.getInputStream()) {
-                    byte[] buf = new byte[4096];
-                    int n;
-                    while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
-                } finally {
-                    conn.disconnect();
-                }
-                JSONObject json = new JSONObject(bos.toString("UTF-8"));
-                json.put("home", workPath);
-                String curDir = json.optString("directory", "");
-                if (curDir.isEmpty() || curDir.contains("server-home")) json.put("directory", workPath);
-                String curWt = json.optString("worktree", "");
-                if (curWt.isEmpty() || curWt.contains("server-home")) json.put("worktree", workPath);
-                byte[] data = json.toString().getBytes(StandardCharsets.UTF_8);
-                return new WebResourceResponse("application/json", "UTF-8", new ByteArrayInputStream(data));
-            } catch (Exception ignored) {}
-        }
-
-        if (path.equals("/file")) {
-            String dirParam = uri.getQueryParameter("directory");
+        if ("GET".equals(method) && path.equals("/api/fs/list")) {
+            String dirParam = uri.getQueryParameter("location[directory]");
+            if (dirParam == null) dirParam = uri.getQueryParameter("directory");
             if (dirParam == null || dirParam.isEmpty() || dirParam.equals(workPath)
                 || dirParam.endsWith("/OpenCode") || dirParam.contains("server-home") || dirParam.equals("~")) {
                 try {
@@ -328,19 +504,29 @@ public class MainActivity extends Activity {
                         for (File f : subFiles) {
                             if (isUsableProjectDir(f, workDir)) {
                                 JSONObject itm = new JSONObject();
-                                itm.put("name", f.getName());
-                                itm.put("path", f.getAbsolutePath());
+                                itm.put("path", f.getName() + "/");
                                 itm.put("type", "directory");
                                 arr.put(itm);
                             }
                         }
                     }
-                    byte[] data = arr.toString().getBytes(StandardCharsets.UTF_8);
-                    return new WebResourceResponse("application/json", "UTF-8", new ByteArrayInputStream(data));
+                    JSONObject resp = new JSONObject()
+                        .put("location", new JSONObject().put("directory", workPath))
+                        .put("data", arr);
+                    byte[] data = resp.toString().getBytes(StandardCharsets.UTF_8);
+                    return new WebResourceResponse("application/json", "UTF-8", 200, "OK",
+                        corsHeaders(), new ByteArrayInputStream(data));
                 } catch (Exception ignored) {}
             }
         }
+
         return null;
+    }
+
+    private static Map<String, String> corsHeaders() {
+        Map<String, String> m = new HashMap<>();
+        m.put("Cache-Control", "no-store");
+        return m;
     }
 
     private void showUnsupportedAbiScreen() {
@@ -365,52 +551,146 @@ public class MainActivity extends Activity {
         setContentView(errLayout);
     }
 
+    private GradientDrawable roundedBox(int fill, int stroke, int strokePx, float radiusPx) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fill);
+        d.setCornerRadius(radiusPx);
+        if (strokePx > 0) d.setStroke(strokePx, stroke);
+        return d;
+    }
+
+    private byte[] readDrawableBytes(int resId) {
+        try (InputStream in = getResources().openRawResource(resId);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            return out.toByteArray();
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private ImageButton mkHudIconBtn(int iconRes, String desc, int bgColor, int strokeColor, float d) {
+        ImageButton b = new ImageButton(this, null, android.R.attr.borderlessButtonStyle);
+        b.setImageResource(iconRes);
+        b.setContentDescription(desc);
+        b.setScaleType(ImageView.ScaleType.CENTER);
+        b.setPadding(0, 0, 0, 0);
+        b.setBackground(roundedBox(bgColor, strokeColor, (int) Math.max(1, d), 18 * d));
+        return b;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        extractIntentExtras(intent);
+        deliverPendingPromptOrAction();
+    }
+
+    private void extractIntentExtras(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (Intent.ACTION_SEND.equals(action) && "text/plain".equals(intent.getType())) {
+            String txt = intent.getStringExtra(Intent.EXTRA_TEXT);
+            if (txt != null && !txt.trim().isEmpty()) {
+                pendingSharedPrompt = txt.trim();
+            }
+        }
+        String sc = intent.getStringExtra("opencode_action");
+        if (sc != null && !sc.isEmpty()) {
+            pendingShortcutAction = sc;
+        }
+    }
+
+    private void launchVoiceInput() {
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag());
+        i.putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.voice_prompt_hint));
+        if (i.resolveActivity(getPackageManager()) == null) {
+            Toast.makeText(this, R.string.voice_unavailable, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            startActivityForResult(i, REQ_VOICE);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.voice_unavailable, Toast.LENGTH_SHORT).show();
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        getWindow().setStatusBarColor(Color.BLACK);
-        getWindow().setNavigationBarColor(Color.BLACK);
+        getWindow().setStatusBarColor(0xFF080808);
+        getWindow().setNavigationBarColor(0xFF080808);
 
         if (!isArm64Supported()) {
             showUnsupportedAbiScreen();
             return;
         }
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.BLACK);
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
+        SharedPreferences prefs = getSharedPreferences("opencode_prefs", MODE_PRIVATE);
+        ttsRepliesEnabled = prefs.getBoolean(PREF_TTS_REPLIES, false);
+        int swCleaned = prefs.getInt("sw_cleaned_ver", 0);
+        if (swCleaned < BuildConfig.VERSION_CODE) {
+            // Remove any stale ServiceWorker storage from v4.0.0 before WebView initializes
+            try {
+                deleteDirRecursive(new File(getApplicationInfo().dataDir, "app_webview/Default/Service Worker"));
+                deleteDirRecursive(new File(getApplicationInfo().dataDir, "app_webview/Service Worker"));
+            } catch (Exception ignored) {}
+            prefs.edit().putInt("sw_cleaned_ver", BuildConfig.VERSION_CODE).apply();
+        }
+        disableAndCleanServiceWorkers();
+        extractIntentExtras(getIntent());
+
+        FrameLayout outer = new FrameLayout(this);
+        outer.setBackgroundColor(0xFF080808);
+        outer.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets sys = insets.getInsets(
                     WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
                 v.setPadding(sys.left, sys.top, sys.right, sys.bottom);
+                return WindowInsets.CONSUMED;
             } else {
                 v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                return insets.consumeSystemWindowInsets();
             }
-            return insets;
         });
 
-        // Subclass WebView so every Android IME Enter / Action / sendKeyEvent / commitText(\n) reaches the active project input safely on the UI thread
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout mainCol = new LinearLayout(this);
+        mainCol.setOrientation(LinearLayout.VERTICAL);
+        mainCol.setBackgroundColor(0xFF080808);
+
+        // Full-screen OpenCode (Rune) WebView host: Rune draws its own native tabs, session switcher, and top bar
         web = new WebView(this) {
             private void triggerImeEnterOnUi() {
                 runOnUiThread(() -> {
                     if (web != null && !isFinishing() && !isDestroyed()) {
                         web.evaluateJavascript(
-                            "window._ocHandleImeEnter && window._ocHandleImeEnter()",
-                            res -> Log.d(TAG, "IME enter handled=" + res));
+                            "window._ocHandleImeEnter && window._ocHandleImeEnter()", null);
                     }
                 });
             }
 
             @Override
+            public boolean onCheckIsTextEditor() {
+                if (SystemClock.uptimeMillis() < suppressImeUntilMs) return false;
+                return super.onCheckIsTextEditor();
+            }
+
+            @Override
             public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+                if (SystemClock.uptimeMillis() < suppressImeUntilMs) return null;
                 final InputConnection base = super.onCreateInputConnection(outAttrs);
                 if (base == null) return null;
                 return new InputConnectionWrapper(base, true) {
                     @Override
                     public boolean performEditorAction(int editorAction) {
-                        Log.d(TAG, "IME performEditorAction=" + editorAction);
                         triggerImeEnterOnUi();
                         return super.performEditorAction(editorAction);
                     }
@@ -420,7 +700,6 @@ public class MainActivity extends Activity {
                         if (event != null && event.getAction() == KeyEvent.ACTION_UP
                             && (event.getKeyCode() == KeyEvent.KEYCODE_ENTER
                                 || event.getKeyCode() == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
-                            Log.d(TAG, "IME sendKeyEvent Enter");
                             triggerImeEnterOnUi();
                         }
                         return super.sendKeyEvent(event);
@@ -429,7 +708,6 @@ public class MainActivity extends Activity {
                     @Override
                     public boolean commitText(CharSequence text, int newCursorPosition) {
                         if (text != null && text.toString().indexOf('\n') >= 0) {
-                            Log.d(TAG, "IME commitText newline");
                             triggerImeEnterOnUi();
                         }
                         return super.commitText(text, newCursorPosition);
@@ -454,18 +732,48 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setBuiltInZoomControls(false);
-        s.setUserAgentString("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-            + "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 OpenCode-Android");
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        if (Build.VERSION.SDK_INT >= 33) {
+            s.setAlgorithmicDarkeningAllowed(true);
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            @SuppressWarnings("deprecation")
+            int darkOn = WebSettings.FORCE_DARK_ON;
+            s.setForceDark(darkOn);
+        }
+        if (swCleaned < BuildConfig.VERSION_CODE) {
+            web.clearCache(true);
+        }
+        s.setUserAgentString("Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 "
+            + "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 OpenCode-Rune-Android");
+
+        // Cache HTTP Basic auth for local engine in WebView DB on API 26+ alongside interceptors
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                WebViewDatabase db = WebViewDatabase.getInstance(this);
+                if (db != null) {
+                    db.setHttpAuthUsernamePassword("127.0.0.1:" + OpenCodeService.PORT,
+                        "Secure Area", OpenCodeService.SERVER_USER, OpenCodeService.getServerPassword());
+                }
+            } catch (Exception ignored) {}
+        }
 
         web.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
         web.setDownloadListener((url, ua, cd, mime, len) -> {
             try {
-                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                startActivity(i);
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
             } catch (Exception ignored) {}
         });
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedHttpAuthRequest(WebView view, HttpAuthHandler handler, String host, String realm) {
+                if (host != null && (host.contains("127.0.0.1") || host.contains("localhost"))) {
+                    handler.proceed(OpenCodeService.SERVER_USER, OpenCodeService.getServerPassword());
+                    return;
+                }
+                super.onReceivedHttpAuthRequest(view, handler, host, realm);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request != null ? request.getUrl() : null;
@@ -484,8 +792,7 @@ public class MainActivity extends Activity {
                     return false;
                 }
                 try {
-                    Intent ext = new Intent(Intent.ACTION_VIEW, uri);
-                    startActivity(ext);
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 } catch (Exception ignored) {}
                 return true;
             }
@@ -493,7 +800,7 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 if (request != null && request.getUrl() != null) {
-                    WebResourceResponse res = handleIntercept(request.getUrl());
+                    WebResourceResponse res = handleIntercept(request, request.getUrl());
                     if (res != null) return res;
                 }
                 return super.shouldInterceptRequest(view, request);
@@ -502,28 +809,62 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
                 if (url != null) {
-                    WebResourceResponse res = handleIntercept(Uri.parse(url));
+                    WebResourceResponse res = handleIntercept(null, Uri.parse(url));
                     if (res != null) return res;
                 }
                 return super.shouldInterceptRequest(view, url);
             }
 
             @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request != null && error != null) {
+                    Log.e(TAG, "WebView error " + error.getErrorCode() + " (" + error.getDescription()
+                        + ") url=" + stripQuery(String.valueOf(request.getUrl())));
+                }
+                super.onReceivedError(view, request, error);
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+                if (request != null && errorResponse != null) {
+                    Log.w(TAG, "WebView HTTP " + errorResponse.getStatusCode()
+                        + " url=" + stripQuery(String.valueOf(request.getUrl())));
+                }
+                super.onReceivedHttpError(view, request, errorResponse);
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
-                if (url != null && url.contains("/session/")) lastChatUrl = url;
+                if (url != null && url.contains("session=")) {
+                    lastChatUrl = url;
+                    extractAndSaveSessionFromUrl(url);
+                }
+                // Unregister any leftover ServiceWorkers on origin
+                if (web != null) {
+                    web.evaluateJavascript(
+                        "(function(){try{"
+                            + "if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});});}"
+                            + "}catch(e){}})();", null);
+                }
                 injectMobileEnhancements();
                 if (web != null) {
-                    web.postDelayed(MainActivity.this::injectMobileEnhancements, 400);
+                    web.postDelayed(MainActivity.this::injectMobileEnhancements, 450);
+                    web.postDelayed(MainActivity.this::injectMobileEnhancements, 1400);
                     if (!splashDismissed) {
-                        web.postDelayed(MainActivity.this::dismissSplashOnce, 1800);
+                        web.postDelayed(MainActivity.this::dismissSplashOnce, 2800);
                     }
                 }
             }
 
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
-                if (url != null && url.contains("/session/")) lastChatUrl = url;
-                injectMobileEnhancements();
+                if (url != null && url.contains("session=")) {
+                    lastChatUrl = url;
+                    extractAndSaveSessionFromUrl(url);
+                }
+                if (web != null) {
+                    web.postDelayed(MainActivity.this::injectMobileEnhancements, 120);
+                }
             }
         });
 
@@ -546,7 +887,7 @@ public class MainActivity extends Activity {
                 i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                 try {
-                    startActivityForResult(Intent.createChooser(i, null), 1001);
+                    startActivityForResult(Intent.createChooser(i, null), REQ_FILE);
                 } catch (Exception e) {
                     fileCallback = null;
                     callback.onReceiveValue(null);
@@ -555,11 +896,27 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        root.addView(web, new FrameLayout.LayoutParams(
+        mainCol.addView(web, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        outer.addView(mainCol, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
+        // Floating TTS stop pill (only visible while spoken reply audio is playing)
+        ttsStopBtn = mkHudIconBtn(
+            R.drawable.ic_hud_mute, getString(R.string.hud_stop_tts), 0xFF3F1D2B, 0xFF881337, d);
+        ttsStopBtn.setVisibility(View.GONE);
+        ttsStopBtn.setOnClickListener(v -> {
+            DeviceBridgeService.stopSpeaking();
+            ttsStopBtn.setVisibility(View.GONE);
+        });
+        FrameLayout.LayoutParams lpStop = new FrameLayout.LayoutParams((int) (36 * d), (int) (36 * d));
+        lpStop.gravity = Gravity.TOP | Gravity.END;
+        lpStop.topMargin = (int) (54 * d);
+        lpStop.rightMargin = (int) (12 * d);
+        outer.addView(ttsStopBtn, lpStop);
+
         // Sleek splash screen with live extraction/startup progress bar
-        float d = getResources().getDisplayMetrics().density;
         LinearLayout splashWrap = new LinearLayout(this);
         splashWrap.setOrientation(LinearLayout.VERTICAL);
         splashWrap.setBackgroundColor(Color.BLACK);
@@ -609,11 +966,11 @@ public class MainActivity extends Activity {
         progressLabel.setGravity(Gravity.CENTER);
         splashWrap.addView(progressLabel, new LinearLayout.LayoutParams(-2, -2));
 
-        root.addView(splashWrap, new FrameLayout.LayoutParams(
+        outer.addView(splashWrap, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         splash = splashWrap;
 
-        setContentView(root);
+        setContentView(outer);
 
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -649,8 +1006,21 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        if (web != null) {
+            web.onPause();
+            web.pauseTimers();
+        }
+        super.onPause();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        if (web != null) {
+            web.resumeTimers();
+            web.onResume();
+        }
         if (!isArm64Supported()) return;
         if (SetupActivity.needed(this)) {
             if (progressLabel != null) {
@@ -666,6 +1036,9 @@ public class MainActivity extends Activity {
             startOpenCodeService();
         }
         if (!loaded) waitForServer();
+        else if (web != null && pendingSharedPrompt != null) {
+            web.postDelayed(this::deliverPendingPromptOrAction, 120);
+        }
     }
 
     private void waitForServer() {
@@ -683,13 +1056,16 @@ public class MainActivity extends Activity {
                         if (progressLabel != null) progressLabel.setText(stage);
                     });
 
-                    if (OpenCodeService.engineStarted && serverUp()) {
+                    if (OpenCodeService.engineStarted && serverUp() && OpenCodeService.runeWebUp()) {
                         loaded = true;
                         final String url = resolveChatUrl();
                         lastChatUrl = url;
+                        Log.i(TAG, "Loading Rune URL: " + stripQuery(url));
                         runOnUiThread(() -> {
-                            web.loadUrl(url);
-                            web.postDelayed(this::dismissSplashOnce, 3200);
+                            if (web != null) {
+                                web.loadUrl(url);
+                                web.postDelayed(this::dismissSplashOnce, 4500);
+                            }
                         });
                         return;
                     }
@@ -701,62 +1077,95 @@ public class MainActivity extends Activity {
         }, "OpenCode-Wait").start();
     }
 
+    private void saveLastSessionId(String sessionId) {
+        if (sessionId == null) return;
+        String clean = sessionId.trim();
+        if (clean.isEmpty()) return;
+        try {
+            getSharedPreferences("opencode_prefs", MODE_PRIVATE)
+                .edit().putString(PREF_LAST_SESSION_ID, clean).apply();
+        } catch (Exception ignored) {}
+    }
+
+    private void extractAndSaveSessionFromUrl(String url) {
+        if (url == null || url.isEmpty()) return;
+        try {
+            Uri uri = Uri.parse(url);
+            String sid = uri.getQueryParameter("session");
+            if (sid != null && !sid.trim().isEmpty()) {
+                saveLastSessionId(sid.trim());
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private String findLatestSessionId() {
+        try {
+            String raw = http("http://127.0.0.1:4096/api/session", null);
+            JSONObject obj = new JSONObject(raw);
+            JSONArray arr = obj.optJSONArray("data");
+            if (arr == null || arr.length() == 0) return null;
+            String bestId = null;
+            long bestTs = Long.MIN_VALUE;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject item = arr.optJSONObject(i);
+                if (item == null) continue;
+                String id = item.optString("id", "");
+                if (id.isEmpty()) continue;
+                JSONObject t = item.optJSONObject("time");
+                long ts = 0L;
+                if (t != null) {
+                    ts = t.optLong("updated", t.optLong("created", 0L));
+                }
+                if (bestId == null || ts >= bestTs) {
+                    bestTs = ts;
+                    bestId = id;
+                }
+            }
+            return bestId;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     private String resolveChatUrl() {
         try {
             File workDir = workspaceDir();
             if (!workDir.exists()) workDir.mkdirs();
 
-            JSONArray allSessions = fetchJsonArrayWithRetry("http://127.0.0.1:4096/session", 12, 250);
-            if (allSessions != null) {
-                String bestId = null;
-                String bestDir = null;
-                long bestTime = -1;
-                for (int i = 0; i < allSessions.length(); i++) {
-                    JSONObject s = allSessions.getJSONObject(i);
-                    String dir = s.optString("directory", null);
-                    if (dir == null || !isUsableProjectDir(new File(dir), workDir)) continue;
-                    long t = s.optJSONObject("time") != null
-                        ? s.optJSONObject("time").optLong("updated", 0) : 0;
-                    if (t >= bestTime) {
-                        bestTime = t;
-                        bestId = s.optString("id", null);
-                        bestDir = dir;
-                    }
-                }
-                if (bestId != null && bestDir != null) {
-                    String slug = encodeDirSlug(bestDir);
-                    if (!slug.isEmpty()) {
-                        return "http://127.0.0.1:4096/" + slug + "/session/" + bestId;
-                    }
-                }
+            httpWithRetry("http://127.0.0.1:4096/api/info", 12, 250);
+
+            String savedId = getSharedPreferences("opencode_prefs", MODE_PRIVATE)
+                .getString(PREF_LAST_SESSION_ID, null);
+            if (savedId != null && !savedId.trim().isEmpty()) {
+                try {
+                    http("http://127.0.0.1:4096/api/session/"
+                        + URLEncoder.encode(savedId.trim(), "UTF-8"), null);
+                    return buildSessionUrl(savedId.trim());
+                } catch (Exception ignored) {}
+            }
+
+            String latestId = findLatestSessionId();
+            if (latestId != null && !latestId.isEmpty()) {
+                saveLastSessionId(latestId);
+                return buildSessionUrl(latestId);
             }
 
             File projDir = findOrCreateInitialProjectDir(workDir);
-            String projPath = projDir.getAbsolutePath();
-            String slug = encodeDirSlug(projPath);
-            String sessId = ensureSessionForDirectory(projPath);
-            if (sessId != null && !slug.isEmpty()) {
-                return "http://127.0.0.1:4096/" + slug + "/session/" + sessId;
+            String createdId = ensureSessionForDirectory(projDir.getAbsolutePath());
+            if (createdId != null && !createdId.isEmpty()) {
+                saveLastSessionId(createdId);
+                return buildSessionUrl(createdId);
             }
-            if (!slug.isEmpty()) {
-                return "http://127.0.0.1:4096/" + slug;
-            }
-            return SERVER_URL;
-        } catch (Exception ignored) {
-            return SERVER_URL;
-        }
+        } catch (Exception ignored) {}
+        return buildSessionUrl(null);
     }
 
-    private JSONArray fetchJsonArrayWithRetry(String url, int maxAttempts, long delayMs) {
+    private String httpWithRetry(String url, int maxAttempts, long delayMs) {
         for (int attempt = 0; attempt < maxAttempts; attempt++) {
             if (isFinishing() || isDestroyed()) return null;
             try {
-                String raw = http(url, null);
-                if (raw != null && raw.trim().startsWith("[")) {
-                    return new JSONArray(raw);
-                }
-            } catch (Exception ignored) {
-            }
+                return http(url, null);
+            } catch (Exception ignored) {}
             try { Thread.sleep(delayMs); } catch (InterruptedException e) { return null; }
         }
         return null;
@@ -799,48 +1208,28 @@ public class MainActivity extends Activity {
         if (!initialDir.exists()) initialDir.mkdirs();
         File readme = new File(initialDir, "README.md");
         if (!readme.exists()) {
-            try (java.io.FileOutputStream out = new java.io.FileOutputStream(readme)) {
+            try (FileOutputStream out = new FileOutputStream(readme)) {
                 String content = "# " + initialDir.getName() + "\n\nCreated with OpenCode on Android.\n";
-                out.write(content.getBytes("UTF-8"));
-            } catch (Exception ignored) {
-            }
+                out.write(content.getBytes(StandardCharsets.UTF_8));
+            } catch (Exception ignored) {}
         }
         return initialDir;
     }
 
     private String ensureSessionForDirectory(String projPath) {
-        try {
-            String encodedDir = java.net.URLEncoder.encode(projPath, "UTF-8");
-            String queryUrl = "http://127.0.0.1:4096/session?directory=" + encodedDir;
-
-            JSONArray existing = fetchJsonArrayWithRetry(queryUrl, 3, 200);
-            if (existing != null && existing.length() > 0) {
-                String bestId = null;
-                long bestTime = -1;
-                for (int i = 0; i < existing.length(); i++) {
-                    JSONObject s = existing.getJSONObject(i);
-                    long t = s.optJSONObject("time") != null
-                        ? s.optJSONObject("time").optLong("updated", 0) : 0;
-                    if (t >= bestTime) {
-                        bestTime = t;
-                        bestId = s.optString("id", null);
-                    }
-                }
-                if (bestId != null && !bestId.isEmpty()) return bestId;
-            }
-
-            for (int attempt = 0; attempt < 12; attempt++) {
-                if (isFinishing() || isDestroyed()) return null;
-                try {
-                    String created = http(queryUrl, "{\"title\":\"Chat\"}");
-                    JSONObject s = new JSONObject(created);
-                    String id = s.optString("id", null);
-                    if (id != null && !id.isEmpty()) return id;
-                } catch (Exception ignored) {
-                }
-                try { Thread.sleep(300); } catch (InterruptedException e) { return null; }
-            }
-        } catch (Exception ignored) {
+        for (int attempt = 0; attempt < 12; attempt++) {
+            if (isFinishing() || isDestroyed()) return null;
+            try {
+                JSONObject body = new JSONObject()
+                    .put("title", "Chat")
+                    .put("location", new JSONObject().put("directory", projPath));
+                String res = http("http://127.0.0.1:4096/api/session", body.toString());
+                JSONObject obj = new JSONObject(res);
+                JSONObject data = obj.optJSONObject("data");
+                String id = data != null ? data.optString("id", null) : obj.optString("id", null);
+                if (id != null && !id.isEmpty()) return id;
+            } catch (Exception ignored) {}
+            try { Thread.sleep(300); } catch (InterruptedException e) { return null; }
         }
         return null;
     }
@@ -849,6 +1238,7 @@ public class MainActivity extends Activity {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(5000);
         c.setReadTimeout(15000);
+        c.setRequestProperty("Authorization", OpenCodeService.getBasicAuthHeader());
         try {
             if (body != null) {
                 c.setRequestMethod("POST");
@@ -883,7 +1273,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 1001 && fileCallback != null) {
+        if (requestCode == REQ_FILE && fileCallback != null) {
             Uri[] uris = null;
             if (resultCode == RESULT_OK && data != null) {
                 if (data.getClipData() != null) {
@@ -896,6 +1286,15 @@ public class MainActivity extends Activity {
             }
             fileCallback.onReceiveValue(uris);
             fileCallback = null;
+        } else if (requestCode == REQ_VOICE && resultCode == RESULT_OK && data != null) {
+            ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (matches != null && !matches.isEmpty()) {
+                String spoken = matches.get(0);
+                if (spoken != null && !spoken.trim().isEmpty()) {
+                    pendingSharedPrompt = spoken.trim();
+                    deliverPendingPromptOrAction();
+                }
+            }
         }
     }
 
@@ -905,29 +1304,15 @@ public class MainActivity extends Activity {
             return;
         }
         web.evaluateJavascript("(function(){\n"
-            + "  var hasDialog = !!document.querySelector('[data-component=\"dialog-overlay\"], [data-dialog-layer], [data-slot=\"dialog-content\"], div[role=\"dialog\"]');\n"
-            + "  if (hasDialog) {\n"
+            + "  var dlg = document.querySelector('[role=\"dialog\"], [role=\"menu\"], [role=\"listbox\"], [data-slot=\"dialog-content\"]');\n"
+            + "  if (dlg && dlg.getBoundingClientRect().width > 0) {\n"
             + "    window.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', code:'Escape', keyCode:27, which:27, bubbles:true, cancelable:true}));\n"
-            + "    var closeBtn = document.querySelector('button[aria-label*=\"close\" i], [data-slot=\"dialog-close-button\"]');\n"
-            + "    if (closeBtn) closeBtn.click();\n"
-            + "    return 'closed_dialog';\n"
+            + "    return 'escaped';\n"
             + "  }\n"
-            + "  var drawer = document.querySelector('div[class*=\"fixed top-10 bottom-0 start-0\"]');\n"
-            + "  if (drawer && drawer.classList.contains('translate-x-0')) {\n"
-            + "    var toggleBtn = document.querySelector('button[aria-label*=\"sidebar\" i], button[aria-label*=\"menu\" i]');\n"
-            + "    if (toggleBtn) toggleBtn.click();\n"
-            + "    return 'closed_drawer';\n"
-            + "  }\n"
-            + "  if (window.location.pathname === '/' || window.location.pathname === '') return 'on_home';\n"
             + "  return 'none';\n"
             + "})()", value -> {
             String res = value != null ? value.replace("\"", "").trim() : "";
-            if ("closed_dialog".equals(res) || "closed_drawer".equals(res)) return;
-            if ("on_home".equals(res)) {
-                if (web.canGoBack()) web.goBack();
-                else if (lastChatUrl != null && !lastChatUrl.isEmpty()) web.loadUrl(lastChatUrl);
-                return;
-            }
+            if ("escaped".equals(res)) return;
             if (web.canGoBack()) web.goBack();
             else finish();
         });
@@ -944,7 +1329,7 @@ public class MainActivity extends Activity {
             web.destroy();
             web = null;
         }
-        android.content.SharedPreferences prefs = getSharedPreferences("opencode_prefs", MODE_PRIVATE);
+        SharedPreferences prefs = getSharedPreferences("opencode_prefs", MODE_PRIVATE);
         boolean is24_7 = prefs.getBoolean("pref_24_7", false);
         if (isFinishing() && !is24_7) {
             startService(new Intent(this, OpenCodeService.class).setAction(OpenCodeService.ACTION_STOP_SERVICE));

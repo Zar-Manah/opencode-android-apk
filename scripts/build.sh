@@ -21,6 +21,7 @@ REQUIRED_ASSETS=(
   "app/src/main/assets/sdk/sdk-native.tar"
   "app/src/main/assets/gradle-cache/gradle-cache.tar"
   "app/src/main/assets/config/opencode-deps.tar.gz"
+  "app/src/main/assets/rune-web.tar.gz"
 )
 
 missing=0

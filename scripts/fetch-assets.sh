@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="${OPENCODE_ASSETS_REPO:-Zar-Manah/opencode-android-apk}"
-TAG="${1:-${OPENCODE_ASSETS_TAG:-v3.0.0}}"
+TAG="${1:-${OPENCODE_ASSETS_TAG:-v5.0.5}}"
 BUNDLE="opencode-build-assets-${TAG}.tar.gz"
 SUMS="SHA256SUMS.txt"
 BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"

@@ -4,13 +4,13 @@
     <string name="default_project_dir">initial-project</string>
 
     <!-- Initial Setup Screen -->
-    <string name="setup_subtitle">Enable these permissions to code, compile &amp; install apps without interruptions.  ·  v%1$s</string>
+    <string name="setup_subtitle">Enable permissions to code, compile &amp; run assistant tasks cleanly.  ·  v%1$s</string>
     <string name="setup_allow">Allow</string>
     <string name="setup_files_pending">Storage access (/OpenCode)</string>
     <string name="setup_files_granted">Storage access granted</string>
     <string name="setup_install_pending">Install built apps</string>
     <string name="setup_install_granted">App installs enabled</string>
-    <string name="setup_notif_pending">Notifications</string>
+    <string name="setup_notif_pending">Notifications &amp; Reminders</string>
     <string name="setup_notif_granted">Notifications enabled</string>
     <string name="setup_status_all_ready">All set · opening OpenCode…</string>
     <string name="setup_status_summary">Storage: %1$s  ·  Installs: %2$s</string>
@@ -25,14 +25,26 @@
     <string name="unsupported_abi_title">Unsupported CPU Architecture</string>
     <string name="unsupported_abi_msg">OpenCode Android requires a 64-bit ARM processor (arm64-v8a). Detected ABIs: %1$s</string>
 
+    <!-- Voice, TTS, Reminders & Shortcuts -->
+    <string name="hud_stop_tts">Mute</string>
+    <string name="voice_prompt_hint">Speak your task or request…</string>
+    <string name="voice_unavailable">Speech recognition is not installed on this device</string>
+    <string name="rem_channel_name">Reminders</string>
+    <string name="rem_default_title">OpenCode Reminder</string>
+    <string name="rem_default_body">Scheduled personal assistant reminder</string>
+    <string name="rem_action_done">Done</string>
+    <string name="rem_action_snooze">Snooze 10m</string>
+    <string name="shortcut_voice_short">Voice Ask</string>
+    <string name="shortcut_voice_long">Ask OpenCode by Voice</string>
+    <string name="shortcut_project_short">New Chat</string>
+    <string name="shortcut_project_long">New OpenCode Session</string>
+
     <!-- Service & Screen Capture -->
     <string name="boot_starting">Starting OpenCode…</string>
-    <string name="boot_preparing_engine">Preparing local runtime…</string>
-    <string name="boot_configuring_wrappers">Configuring build environment…</string>
+    <string name="boot_preparing_engine">Preparing v2.5.1 runtime…</string>
+    <string name="boot_configuring_wrappers">Configuring build &amp; assistant bridge…</string>
     <string name="boot_engine_ready_setup">Ready · finish setup to launch</string>
     <string name="boot_starting_server">Starting local server…</string>
-    <string name="boot_downloading_engine">Downloading %1$dMB…</string>
-    <string name="boot_downloading_engine_total">Downloading %1$dMB / %2$dMB…</string>
     <string name="boot_active">Opening OpenCode…</string>
     <string name="boot_active_24_7">Active 24/7</string>
     <string name="boot_startup_error">Startup error: %1$s</string>

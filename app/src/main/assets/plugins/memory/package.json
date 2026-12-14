@@ -1,0 +1,10 @@
+{
+  "name": "opencode-android-memory",
+  "version": "4.1.2",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./server": "./index.js"
+  }
+}

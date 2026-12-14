@@ -4,7 +4,8 @@
 
 | Component | Upstream Project | Role in This Port | License |
 |---|---|---|---|
-| **OpenCode** | [anomalyco/opencode](https://github.com/anomalyco/opencode) · [opencode.ai](https://opencode.ai) | Core AI coding agent CLI/server engine and Web UI (`v1.18.34`) | MIT |
+| **OpenCode** | [anomalyco/opencode](https://github.com/anomalyco/opencode) · [opencode.ai](https://opencode.ai) | Core AI coding agent CLI/server engine (`v2.5.1`) | MIT |
+| **OpenCode (Rune)** | [anomalyco/opencode-rune](https://github.com/anomalyco/opencode-rune) | Official Rust/WASM client UI (`apps/web`, served locally on `127.0.0.1:4097`) | MIT |
 | **Bun** | [oven-sh/bun](https://github.com/oven-sh/bun) | Embedded JavaScript/TypeScript runtime powering OpenCode & `pc` scripts | MIT |
 | **musl libc** | [musl.libc.org](https://musl.libc.org/) | Userspace dynamic linker (`ld-musl-aarch64`) for native arm64 execution | MIT |
 | **OpenJDK 21** | [openjdk.org](https://openjdk.org/) · [termux-packages](https://github.com/termux/termux-packages) | On-device `java`, `javac`, `keytool`, and JVM runtime (`java-21-openjdk`) | GPL-2.0 w/ Classpath Exception |
