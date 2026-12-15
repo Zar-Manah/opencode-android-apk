@@ -12,7 +12,7 @@
 [![Crafted with Passion in Spain](https://img.shields.io/badge/Crafted%20with%20Passion%20in-Spain%20%F0%9F%87%AA%F0%9F%87%B8-FFD700?style=for-the-badge)](#-crafted-with-passion-in-spain)
 [![License](https://img.shields.io/badge/License-GPL%20v3-yellow?style=for-the-badge)](LICENSE.md)
 
-> **Unofficial Android APK Port & Native Toolchain Wrapper** for **[OpenCode (Rune)](https://github.com/anomalyco/opencode-rune)** — the current official Rust/WASM client actively developed by Anomaly / OpenCode — paired with the local `arm64-v8a` **[OpenCode v2.5.1](https://github.com/anomalyco/opencode)** engine ([opencode.ai](https://opencode.ai)). Runs natively on your phone (**NO ROOT REQUIRED**) with voice dictation, personal assistant capabilities, persistent cognitive memory, and pre-bundled **OpenJDK 21 + Gradle + Android SDK**. Crafted with passion in Spain 🇪🇸.
+> **Unofficial Android APK Port & Native Toolchain Wrapper** for **[OpenCode (Rune)](https://github.com/anomalyco/opencode-rune)** — the current official wasm/WebGPU client actively developed by Anomaly / OpenCode — paired with the local `arm64-v8a` **[OpenCode v2.5.1](https://github.com/anomalyco/opencode)** engine ([opencode.ai](https://opencode.ai)). Runs natively on your phone (**NO ROOT REQUIRED**) with voice dictation, personal assistant capabilities, persistent cognitive memory, and pre-bundled **OpenJDK 21 + Gradle + Android SDK**. Crafted with passion in Spain 🇪🇸.
 
 > [!IMPORTANT]
 > **Unofficial Community Project / Non-Affiliation Notice:**
@@ -49,16 +49,16 @@ Transform your Android smartphone or tablet into a self-contained AI software en
 [ Download opencode.apk ] ➔ [ Tap Install ] ➔ [ Allow Storage ] ➔ [ Code & Compile with AI ]
 ```
 
-1. **Download `opencode.apk`** from [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (recommended for all users — standalone signed APK, currently `v5.0.5` / `593 MB`).
-2. **Install** the APK on your Android device (**Android 7.0+ / API 24+** with **64-bit `arm64-v8a`** CPU).
+1. **Download `opencode.apk`** from [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (recommended for all users — standalone signed APK, currently `v5.0.5` / 621 MB — engine `2.5.1`, Rune `2f3114d`).
+2. **Install** the APK on your Android device (**Android 7.0+ / API 24+**, **64-bit `arm64-v8a`** CPU and an up-to-date Android System WebView).
 3. **Open the app** and grant **Storage access** (plus optional **Install built apps** and **Notifications**).
-4. **You're ready!** OpenCode automatically extracts its offline runtime and **OpenCode (Rune)** Rust/WASM UI, opens directly into your last conversation (or creates an initial workspace on first launch), and adapts automatically to **English** or **Spanish**. Works out of the box with free OpenCode models as well as your own provider API keys.
+4. **You're ready!** OpenCode automatically extracts its offline runtime and **OpenCode (Rune)** client, opens directly into your last conversation (or creates an initial workspace on first launch), and adapts automatically to **English** or **Spanish**. Works out of the box with free OpenCode models as well as your own provider API keys.
 
 ---
 
 ## 📦 Building from Source (Complete Reproducible Assets)
 
-GitHub enforces a strict **100 MB per-file hard limit** on Git repositories. Several pre-bundled offline binaries required for zero-network builds and on-device compilation exceed that limit (`toolchain-native.tar` 318 MB, `liboc_opencode.so` 251 MB, `gradle-cache.tar` 179 MB), so they (along with `rune-web.tar.gz`, `sdk-native.tar`, and `opencode-deps.tar.gz`) are excluded from Git tracking via [.gitignore](.gitignore) and published alongside the APK as a single checksummed archive (`opencode-build-assets-v5.0.5.tar.gz`) in [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest).
+GitHub enforces a strict **100 MB per-file hard limit** on Git repositories. Several pre-bundled offline binaries required for zero-network builds and on-device compilation exceed that limit (`toolchain-native.tar` 334 MB, `liboc_opencode.so` 263 MB, `gradle-cache.tar` 187 MB), so they (along with `rune-web.tar.gz`, `sdk-native.tar`, and `opencode-deps.tar.gz`) are excluded from Git tracking via [.gitignore](.gitignore) and published alongside the APK as a single checksummed archive (`opencode-build-assets-v5.0.5.tar.gz`) in [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest).
 
 ### Full Standalone APK Build (with All Native & Offline Assets)
 
@@ -93,7 +93,7 @@ Existing terminal/proot workflows on Android suffer from severe friction: soft k
 **OpenCode APK for Android addresses these pain points natively:**
 
 ### 1. ⌨️ OpenCode (Rune) Client, Keyboard & Voice Dictation
-- **Official Rune Rust/WASM Frontend**: Fullscreen Android WebView hosting the compiled **OpenCode (Rune)** client (`anomalyco/opencode-rune` `apps/web` served locally on `127.0.0.1:4097`) over the local `opencode v2.5.1` ARM64 engine (`127.0.0.1:4096`).
+- **Official OpenCode (Rune) Frontend**: Fullscreen Android WebView hosting the compiled **OpenCode (Rune)** client (`anomalyco/opencode-rune` `apps/web` served locally on `127.0.0.1:4097`) over the local `opencode v2.5.1` ARM64 engine (`127.0.0.1:4096`).
 - **Native Voice Dictation & Single Native Send/Stop Bar**: [mobile-enhancer.js](app/src/main/assets/mobile-enhancer.js) pairs with `AndroidBridge` for native Android speech recognition and suppresses automatic soft-keyboard popups so Rune's own large bottom rectangular `Send` / `Stop` button appears directly after dictating.
 - **Persistent Session Resume**: Automatically reopens your last active conversation across app restarts (`last_session_id` + `/api/session` fallback).
 - **Touch Ergonomics & Edge-to-Edge Polish**: Clean `WindowInsets.CONSUMED` handling for Android 15+ (no duplicate top/bottom padding), system clipboard support, and hardware back handling.
@@ -146,7 +146,7 @@ Build, compile, sign, install, and visually inspect native Android apps without 
 ├─────────────────────────────────┴──────────────────────────────────┤
 │      Compiled OpenCode (Rune) Client + Native arm64 Engine         │
 │  ┌──────────────────────────────────────────────────────────────┐  │
-│  │ Frontend: anomalyco/opencode-rune (Rust/WASM on 127.0.0.1:4097)│
+│  │ Frontend: anomalyco/opencode-rune (client on 127.0.0.1:4097)  │
 │  │ Backend:  anomalyco/opencode v2.5.1 musl (127.0.0.1:4096)    │  │
 │  │           --cors http://127.0.0.1:4097 · Basic Auth          │  │
 │  │ Native Dispatchers (oc_wrap.c + oc_preload.c, 16 KB aligned) │  │
@@ -176,7 +176,7 @@ Build, compile, sign, install, and visually inspect native Android apps without 
 │       ├── config/                 # AGENTS.md, opencode.jsonc, memory seed, opencode-deps.tar.gz*
 │       ├── gradle-cache/           # Offline Maven/AGP dependencies*
 │       ├── plugins/memory/         # Persistent memory + native remind plugin (index.js, package.json)
-│       ├── rune-web.tar.gz*        # Compiled OpenCode (Rune) Rust/WASM client (apps/web)
+│       ├── rune-web.tar.gz*        # Compiled OpenCode (Rune) client (apps/web)
 │       ├── sdk/                    # Android SDK 35/34 offline package*
 │       ├── server/                 # Root CA bundle & engine version marker
 │       ├── skills/                 # android-app-factory & personal-assistant agent skills
