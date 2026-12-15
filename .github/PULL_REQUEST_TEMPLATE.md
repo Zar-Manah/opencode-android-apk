@@ -1,6 +1,6 @@
 ## Summary
 
-<!-- Describe what this PR changes and why. Note that this is an unofficial Android wrapper for anomalyco/opencode. -->
+<!-- Describe what this PR changes and why. Note that this is an unofficial Android wrapper for anomalyco/opencode-rune + anomalyco/opencode. -->
 
 ## Checklist
 

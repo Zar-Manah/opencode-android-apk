@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         This tracker covers Android packaging, WebView UX, `pc` bridge, W^X wrappers, and on-device build tools.
-        For core AI coding agent features, please open a request upstream at [anomalyco/opencode](https://github.com/anomalyco/opencode).
+        For core AI coding agent features or upstream Rune UI features, please open a request upstream at [anomalyco/opencode](https://github.com/anomalyco/opencode) or [anomalyco/opencode-rune](https://github.com/anomalyco/opencode-rune).
   - type: textarea
     id: summary
     attributes:

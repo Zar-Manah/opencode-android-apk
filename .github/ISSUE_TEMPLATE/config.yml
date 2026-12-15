@@ -2,7 +2,10 @@ blank_issues_enabled: false
 contact_links:
   - name: Upstream OpenCode Issues (Core Agent / CLI / Server)
     url: https://github.com/anomalyco/opencode/issues
-    about: Report bugs in the core OpenCode AI agent, LLM providers, or web UI directly upstream.
+    about: Report bugs in the core OpenCode AI agent, LLM providers, or server engine directly upstream.
+  - name: Upstream OpenCode (Rune) Client UI
+    url: https://github.com/anomalyco/opencode-rune/issues
+    about: Report UI bugs in the official OpenCode (Rune) Rust/WASM frontend unrelated to Android packaging.
   - name: Security Policy & APK Verification
     url: https://github.com/Zar-Manah/opencode-android-apk/blob/main/SECURITY.md
     about: Check signing certificates, SHA-256 verification, and security disclosure guidance.

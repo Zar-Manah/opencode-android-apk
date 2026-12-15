@@ -6,15 +6,15 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting an issue with this **unofficial Android APK port** of [OpenCode](https://github.com/anomalyco/opencode).
-        - If the bug is inside the upstream AI agent core (`opencode` CLI/server/model behavior unrelated to Android), please report it to [anomalyco/opencode](https://github.com/anomalyco/opencode/issues).
+        Thank you for reporting an issue with this **unofficial Android APK port** of [OpenCode (Rune)](https://github.com/anomalyco/opencode-rune) & [OpenCode](https://github.com/anomalyco/opencode).
+        - If the bug is inside the upstream AI agent core (`opencode` CLI/server/model behavior) or upstream Rune UI unrelated to Android, please report it to [anomalyco/opencode](https://github.com/anomalyco/opencode/issues) or [anomalyco/opencode-rune](https://github.com/anomalyco/opencode-rune/issues).
         - Never include API keys or tokens in logs.
   - type: input
     id: version
     attributes:
       label: App Version
-      description: Version shown in the Setup screen or GitHub Releases (e.g. v3.0.0)
-      placeholder: "v3.0.0"
+      description: Version shown in the Setup screen or GitHub Releases (e.g. v5.0.5)
+      placeholder: "v5.0.5"
     validations:
       required: true
   - type: input
