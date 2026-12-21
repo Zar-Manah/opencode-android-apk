@@ -25,8 +25,17 @@
 
 ---
 
+## 🎬 Live Demo on Android
+
+On-device Android recording (`v5.0.5`, **no root**): APK installation → permission setup → **OpenCode (Rune)** UI → native voice dictation → local `v2.5.1` engine scaffolds, compiles & signs an Android APK on-device → `PackageInstaller` installs & launches the generated `Hi!` app.
+
+https://github.com/user-attachments/assets/da604c9a-f8d1-4b27-89f9-4357764dd7c9
+
+---
+
 ## 📑 Table of Contents
 
+- [Live Demo on Android](#-live-demo-on-android)
 - [Quick Install (Pre-Built APK)](#-the-zero-friction-magic-install--code)
 - [Building from Source & Large Binaries](#-building-from-source-complete-reproducible-assets)
 - [Key Innovations](#-why-opencode-for-android-solves-every-mobile-pain-point)
