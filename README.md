@@ -60,7 +60,7 @@ Transform your Android smartphone or tablet into a self-contained AI software en
 [ Download opencode.apk ] ➔ [ Tap Install ] ➔ [ Allow Storage ] ➔ [ Code & Compile with AI ]
 ```
 
-1. **Download `opencode.apk`** from [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (recommended for all users — standalone signed APK, currently `v5.0.6` / 621 MB — engine `2.5.1`, Rune `2f3114d`).
+1. **Download `opencode.apk`** from [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (recommended for all users — standalone signed APK, currently `v5.0.7` / 621 MB — engine `2.5.1`, Rune `2f3114d`).
 2. **Install** the APK on your Android device (**Android 7.0+ / API 24+**, **64-bit `arm64-v8a`** CPU and an up-to-date Android System WebView).
 3. **Open the app** and grant **Storage access** (plus optional **Install built apps** and **Notifications**).
 4. **You're ready!** OpenCode automatically extracts its offline runtime and **OpenCode (Rune)** client, opens directly into your last conversation (or creates an initial workspace on first launch), and adapts automatically to **English** or **Spanish**. Works out of the box with free OpenCode models as well as your own provider API keys.

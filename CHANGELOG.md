@@ -2,6 +2,11 @@
 
 All notable changes to this unofficial Android port (`Zar-Manah/opencode-android-apk`) are documented in this file.
 
+## [5.0.7] - 2027-01-02
+
+### Fixed
+- **Fast Startup Cache Restored**: Restored `Cache-Control: public, max-age=86400` for static Rune assets (`.wasm`, `.js`, fonts, i18n, icons) in `OpenCodeService` while keeping `no-store` only on `index.html`, `boot*`, and `android-boot.js` (upgrade invalidation remains handled once per version by `RUNE_WEB_TAG`).
+
 ## [5.0.6] - 2027-01-02
 
 ### Added

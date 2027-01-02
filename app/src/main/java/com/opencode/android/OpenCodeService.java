@@ -1455,7 +1455,9 @@ public class OpenCodeService extends Service {
 
                 long len = target.length();
                 String mime = mimeForRune(pathPart);
-                String cache = "no-store";
+                String cache = (pathPart.equals("index.html") || pathPart.startsWith("boot") || pathPart.equals("android-boot.js"))
+                    ? "no-store"
+                    : "public, max-age=86400";
                 String hdr = "HTTP/1.1 200 OK\r\n"
                     + "Content-Type: " + mime + "\r\n"
                     + "Content-Length: " + len + "\r\n"
