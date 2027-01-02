@@ -2,6 +2,11 @@
 
 All notable changes to this unofficial Android port (`Zar-Manah/opencode-android-apk`) are documented in this file.
 
+## [5.0.8] - 2027-01-02
+
+### Fixed
+- **Eliminated Upgrade/Restart Hang While Keeping Fast Cache**: Marked the unversioned JS glue (`app.js`, `snippets/`, `sw.js`) alongside `index.html`, `boot*`, and `android-boot.js` as `no-store` in `OpenCodeService` while keeping `public, max-age=86400` on the versioned `app_bg.wasm?v=...`, fonts, i18n catalogs, icons, and other heavy static assets. Prevents stale `app.js` / new `app_bg.wasm` mismatches (`TypeError: wasm.wasm_bindgen_... is not a function`) that caused the app to stick on `"Loading…"` without slowing down restarts.
+
 ## [5.0.7] - 2027-01-02
 
 ### Fixed
