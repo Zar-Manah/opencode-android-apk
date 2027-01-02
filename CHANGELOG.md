@@ -70,3 +70,17 @@ All notable changes to this unofficial Android port (`Zar-Manah/opencode-android
 ## [2.1.2] - 2026-11-01
 
 - Initial public release featuring native `ld-musl-aarch64` OpenCode execution, `MediaProjection` capture (`pc shot`), `PackageInstaller` (`pc install`), on-device Android App Factory (JDK 21, SDK, Gradle), and persistent memory plugin.
+
+## Archived Release Downloads (v2.1.2–v3.0.0)
+
+Historical download counts recorded from the GitHub API prior to removing earlier releases (not counted by GitHub's live `releases` API for active `v5.0.5+` assets):
+
+| Release | APK (`opencode.apk`) | Build Assets | `SHA256SUMS.txt` | Total |
+| :--- | ---: | ---: | ---: | ---: |
+| `v2.1.2` | 573 | — | — | 573 |
+| `v2.2.14` | 4 | — | — | 4 |
+| `v2.2.15` | 52 | — | — | 52 |
+| `v3.0.0` | 53 | 7 | 2 | 62 |
+| **Subtotal (archived)** | **682** | **7** | **2** | **691** |
+
+Active releases (`v5.0.5` and `v5.0.6+`) continue accumulating automatically in the live **Total Downloads** badge at the top of `README.md`.

@@ -7,6 +7,7 @@
 [![Unofficial Port](https://img.shields.io/badge/Status-Unofficial%20Android%20Port-orange?style=for-the-badge)](https://github.com/anomalyco/opencode)
 [![OpenCode Release](https://img.shields.io/github/v/release/Zar-Manah/opencode-android-apk?style=for-the-badge&color=blue)](https://github.com/Zar-Manah/opencode-android-apk/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/Zar-Manah/opencode-android-apk/total?style=for-the-badge&color=brightgreen)](https://github.com/Zar-Manah/opencode-android-apk/releases)
+[![Archived Releases Downloads](https://img.shields.io/badge/Archived%20v2.1.2--v3.0.0-%2B691-lightgrey?style=for-the-badge)](CHANGELOG.md#archived-release-downloads-v212v300)
 [![Android CI](https://github.com/Zar-Manah/opencode-android-apk/actions/workflows/ci.yml/badge.svg)](https://github.com/Zar-Manah/opencode-android-apk/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20%7C%20arm64--v8a-brightgreen?style=for-the-badge)](https://github.com/Zar-Manah/opencode-android-apk/releases/latest)
 [![No Root Required](https://img.shields.io/badge/Root-NO%20ROOT%20REQUIRED-success?style=for-the-badge)](#-security--permissions)
