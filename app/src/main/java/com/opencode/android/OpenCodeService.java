@@ -50,7 +50,7 @@ public class OpenCodeService extends Service {
     private static final String TAG = "OpenCodeService";
     static final int PORT = 4096;
     static final int RUNE_PORT = 4097;
-    private static final String RUNE_WEB_TAG = "2f3114d433a";
+    static final String RUNE_WEB_TAG = "2f3114d433a-m11";
     static final String SERVER_USER = "opencode";
     private static volatile String serverPassword = null;
 
@@ -1455,9 +1455,7 @@ public class OpenCodeService extends Service {
 
                 long len = target.length();
                 String mime = mimeForRune(pathPart);
-                String cache = (pathPart.equals("index.html") || pathPart.startsWith("boot") || pathPart.equals("android-boot.js"))
-                    ? "no-store"
-                    : "public, max-age=86400";
+                String cache = "no-store";
                 String hdr = "HTTP/1.1 200 OK\r\n"
                     + "Content-Type: " + mime + "\r\n"
                     + "Content-Length: " + len + "\r\n"

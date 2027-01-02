@@ -5,8 +5,54 @@
   var hideSuppressUntilMs = 0;
   var missingBoxStreak = 0;
   var lastMicTapMs = 0;
+  var micShownAtMs = 0;
+  var micOwnPress = false;
+  var activeExternalPress = false;
   var lastBarVisible = null;
   var lastReportedSession = '';
+  var trackUntilMs = 0;
+  var trackRafId = 0;
+  window._ocImeOpen = (typeof window._ocImeOpen === 'boolean') ? window._ocImeOpen : null;
+  window._ocRuneSlotOccupied = (typeof window._ocRuneSlotOccupied === 'boolean') ? window._ocRuneSlotOccupied : null;
+
+  function trackFormPosition(ms) {
+    var end = Date.now() + (ms || 450);
+    if (end > trackUntilMs) trackUntilMs = end;
+    if (trackRafId) return;
+    function step() {
+      trackRafId = 0;
+      var bar = document.getElementById('oc-rune-voice-bar');
+      if (bar) syncVoiceBarPosition(bar);
+      if (Date.now() < trackUntilMs) {
+        trackRafId = requestAnimationFrame(step);
+      }
+    }
+    trackRafId = requestAnimationFrame(step);
+  }
+
+  window._ocOnSlotState = function (occupied) {
+    window._ocRuneSlotOccupied = !!occupied;
+    updateVoiceBarVisibility();
+    trackFormPosition(450);
+  };
+
+  function isPromptTextarea(el) {
+    return !!(el && el.tagName === 'TEXTAREA' && !hasOpenModal());
+  }
+
+  window._ocOnImeVisibility = function (open) {
+    var next = !!open;
+    var wasOpen = window._ocImeOpen === true;
+    window._ocImeOpen = next;
+    if (wasOpen && !next && !hasOpenModal()) {
+      var ae = document.activeElement;
+      if (isPromptTextarea(ae)) {
+        try { ae.blur(); } catch (e) {}
+      }
+    }
+    updateVoiceBarVisibility();
+    trackFormPosition(450);
+  };
 
   // Ensure initial notice & sign-in modals never block Android WebView
   try {
@@ -112,8 +158,8 @@
     var st = document.createElement('style');
     st.id = 'oc-rune-voice-css';
     st.textContent =
-      '#oc-rune-voice-bar{position:fixed;right:18px;bottom:56px;z-index:9999;display:flex;align-items:center;gap:6px;pointer-events:auto;touch-action:manipulation;}' +
-      '#oc-rune-mic{width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;transition:opacity 120ms,transform 100ms;background:rgba(36,36,36,0.92);border:1px solid rgba(255,255,255,0.14);color:#ededed;box-shadow:0 2px 10px rgba(0,0,0,0.45);}' +
+      '#oc-rune-voice-bar{position:fixed;right:22px;bottom:69px;z-index:9999;display:flex;align-items:center;gap:6px;pointer-events:auto;touch-action:manipulation;}' +
+      '#oc-rune-mic{box-sizing:border-box;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;transition:opacity 120ms,transform 100ms;background:#242424;border:1px solid rgba(255,255,255,0.12);color:#ededed;}' +
       '#oc-rune-mic:active{background:rgba(60,60,60,0.95);transform:scale(0.95);}';
     parent.appendChild(st);
   }
@@ -155,10 +201,21 @@
       '<line x1="8" y1="23" x2="16" y2="23"/></svg>',
       '#ededed'
     ));
+    mic.addEventListener('pointerdown', function () {
+      if (!activeExternalPress && Date.now() - micShownAtMs >= 350) micOwnPress = true;
+    });
+    mic.addEventListener('touchstart', function () {
+      if (!activeExternalPress && Date.now() - micShownAtMs >= 350) micOwnPress = true;
+    }, { passive: true });
+    mic.addEventListener('pointercancel', function () { micOwnPress = false; });
+    mic.addEventListener('touchcancel', function () { micOwnPress = false; }, { passive: true });
     mic.onclick = function (e) {
       e.preventDefault();
       e.stopPropagation();
+      var armed = micOwnPress;
+      micOwnPress = false;
       var now = Date.now();
+      if (!armed || now - micShownAtMs < 350) return;
       if (now - lastMicTapMs < 400) return;
       lastMicTapMs = now;
       if (window.AndroidBridge && window.AndroidBridge.suppressKeyboard) {
@@ -179,7 +236,7 @@
     if (conn && getComputedStyle(conn).display !== 'none') return true;
     var stay = document.querySelector('#stay');
     if (stay && getComputedStyle(stay).display === 'block') return true;
-    var dlg = document.querySelector('[role="dialog"], [role="menu"], [data-slot="dialog-content"]');
+    var dlg = document.querySelector('[role="dialog"], [data-slot="dialog-content"]');
     if (dlg) {
       var dr = dlg.getBoundingClientRect();
       if (dr.width > 0 && dr.height > 0) return true;
@@ -187,31 +244,59 @@
     return false;
   }
 
+  function syncVoiceBarPosition(bar) {
+    var form = document.querySelector('[role="form"]');
+    if (!form) return;
+    var r = form.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    var right = Math.max(0, window.innerWidth - r.right + 8);
+    var bottom = Math.max(0, window.innerHeight - r.bottom + 48);
+    var rCss = right.toFixed(1) + 'px';
+    var bCss = bottom.toFixed(1) + 'px';
+    if (bar.style.right !== rCss) bar.style.right = rCss;
+    if (bar.style.bottom !== bCss) bar.style.bottom = bCss;
+  }
+
   function updateVoiceBarVisibility() {
     reportCurrentSession();
     var bar = ensureVoiceBar();
     if (!bar) return;
+    syncVoiceBarPosition(bar);
 
+    var hasCanvas = !!document.querySelector('canvas');
     var modalOpen = hasOpenModal();
+    var onHome = !!findRuneButtonByText(['all projects', 'todos los proyectos']);
+    var isSessionUrl = /[?&]session=/.test(location.search) || /\/session\//.test(location.pathname);
     var tbEl = document.querySelector('[role="textbox"][aria-label]');
-    var taFocusedEl = document.querySelector('textarea[aria-label="Prompt"]');
-    var hasBoxNow = !!(tbEl || taFocusedEl);
+    var taEl = document.querySelector('textarea');
+    var hasBoxNow = !!(tbEl || taEl);
     if (hasBoxNow) {
       missingBoxStreak = 0;
     } else {
       missingBoxStreak++;
     }
 
-    var runeStopBtn = findRuneButtonByText(['stop', 'detener']);
-    var runeSendBtn = findRuneButtonByText(['send', 'enviar']);
-    var nativeFooterActive = !!(runeStopBtn || runeSendBtn);
-    var suppressTransient = Date.now() < hideSuppressUntilMs;
-    var composerGone = missingBoxStreak >= 2;
-    var shouldShowBar = !modalOpen && !composerGone && !nativeFooterActive && (!suppressTransient || !nativeFooterActive);
-    if (!document.querySelector('canvas')) shouldShowBar = false;
+    var kbOpen = (typeof window._ocImeOpen === 'boolean') ? window._ocImeOpen : null;
+    var typingNow;
+    if (kbOpen === true) {
+      typingNow = true;
+    } else if (kbOpen === false) {
+      typingNow = false;
+    } else {
+      var runeSendBtn = findRuneButtonByText(['send', 'enviar']);
+      var taFocused = !!(taEl && document.activeElement === taEl);
+      typingNow = !!(runeSendBtn || taFocused);
+    }
+    var slotOccupied = (typeof window._ocRuneSlotOccupied === 'boolean')
+      ? window._ocRuneSlotOccupied
+      : !!findRuneButtonByText(['stop', 'detener', 'send', 'enviar']);
+    var shouldShowBar = hasCanvas && !modalOpen && !onHome && !typingNow && !slotOccupied
+      && (isSessionUrl || hasBoxNow || missingBoxStreak < 12);
 
     if (lastBarVisible !== shouldShowBar) {
       lastBarVisible = shouldShowBar;
+      micOwnPress = false;
+      if (shouldShowBar) micShownAtMs = Date.now();
       bar.style.display = shouldShowBar ? 'flex' : 'none';
     }
   }
@@ -266,7 +351,41 @@
     return true;
   };
 
-  setInterval(updateVoiceBarVisibility, 250);
+  document.addEventListener('pointerdown', function (e) {
+    if (!isOwnOverlayEl(e.target)) activeExternalPress = true;
+  }, true);
+  document.addEventListener('touchstart', function (e) {
+    if (!isOwnOverlayEl(e.target)) activeExternalPress = true;
+  }, { capture: true, passive: true });
+  document.addEventListener('pointerup', function () { activeExternalPress = false; }, true);
+  document.addEventListener('pointercancel', function () { activeExternalPress = false; }, true);
+  document.addEventListener('touchend', function () { activeExternalPress = false; }, { capture: true, passive: true });
+  document.addEventListener('touchcancel', function () { activeExternalPress = false; }, { capture: true, passive: true });
+
+  window.addEventListener('resize', function () {
+    var b = document.getElementById('oc-rune-voice-bar');
+    if (b) syncVoiceBarPosition(b);
+    trackFormPosition(450);
+  });
+  document.addEventListener('focusin', function () {
+    updateVoiceBarVisibility();
+    trackFormPosition(450);
+  }, true);
+  document.addEventListener('focusout', function (e) {
+    var target = e && e.target;
+    if (isPromptTextarea(target)) {
+      setTimeout(function () {
+        if (!isPromptTextarea(document.activeElement)) {
+          window._ocImeOpen = false;
+        }
+        updateVoiceBarVisibility();
+        trackFormPosition(450);
+      }, 0);
+    } else {
+      setTimeout(updateVoiceBarVisibility, 0);
+    }
+  }, true);
+  setInterval(updateVoiceBarVisibility, 200);
   ensureVoiceBar();
   reportCurrentSession();
 })();

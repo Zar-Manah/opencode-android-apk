@@ -169,28 +169,46 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String createProject(final String name) {
             try {
-                String n = (name == null || name.trim().isEmpty())
-                    ? "project-" + (System.currentTimeMillis() % 10000) : name.trim();
-                String clean = n.replaceAll("[^a-zA-Z0-9._-]", "-").replaceAll("^\\.+", "");
-                if (clean.isEmpty()) clean = "project-" + (System.currentTimeMillis() % 10000);
+                if (name == null || name.trim().isEmpty()) {
+                    return "{\"error\":\"empty project name\"}";
+                }
+                String trimmed = name.trim();
+                if (".".equals(trimmed) || "..".equals(trimmed)) {
+                    return "{\"error\":\"invalid project name\"}";
+                }
+                String clean = trimmed
+                    .replaceAll("[^a-zA-Z0-9._-]+", "-")
+                    .replaceAll("^\\.+", "")
+                    .replaceAll("^-+|-+$", "");
+                if (clean.isEmpty() || ".".equals(clean) || "..".equals(clean)) {
+                    return "{\"error\":\"invalid project name\"}";
+                }
                 final String finalName = clean;
                 final File pDir = new File(workspaceDir(), finalName);
+                final boolean existed = pDir.exists();
                 new Thread(() -> {
                     try {
-                        if (!pDir.exists()) {
-                            pDir.mkdirs();
-                            File readme = new File(pDir, "README.md");
+                        if (!pDir.exists() && !pDir.mkdirs() && !pDir.isDirectory()) {
+                            throw new IOException("Could not create project directory: " + pDir.getAbsolutePath());
+                        }
+                        File readme = new File(pDir, "README.md");
+                        if (!readme.exists()) {
                             try (FileOutputStream fos = new FileOutputStream(readme)) {
                                 fos.write(("# " + finalName + "\n\nCreated with OpenCode on Android.\n")
                                     .getBytes(StandardCharsets.UTF_8));
                             }
                         }
-                        openDirSessionAsync(pDir, finalName, false);
+                        openDirSessionAsync(pDir, finalName, existed);
                     } catch (Exception e) {
                         notifyProjectError(e.getMessage());
                     }
                 }, "OpenCode-CreateProj").start();
-                return new JSONObject().put("started", true).put("name", finalName).toString();
+                return new JSONObject()
+                    .put("started", true)
+                    .put("name", finalName)
+                    .put("path", pDir.getAbsolutePath())
+                    .put("existed", existed)
+                    .toString();
             } catch (Exception e) {
                 return "{\"error\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}";
             }
@@ -356,6 +374,7 @@ public class MainActivity extends Activity {
                 }
             }
 
+            saveLastSessionId(id);
             lastChatUrl = buildSessionUrl(id);
             final String targetUrl = lastChatUrl;
             runOnUiThread(() -> {
@@ -489,37 +508,6 @@ public class MainActivity extends Activity {
             }
         }
 
-        File workDir = workspaceDir();
-        String workPath = workDir.getAbsolutePath();
-
-        if ("GET".equals(method) && path.equals("/api/fs/list")) {
-            String dirParam = uri.getQueryParameter("location[directory]");
-            if (dirParam == null) dirParam = uri.getQueryParameter("directory");
-            if (dirParam == null || dirParam.isEmpty() || dirParam.equals(workPath)
-                || dirParam.endsWith("/OpenCode") || dirParam.contains("server-home") || dirParam.equals("~")) {
-                try {
-                    File[] subFiles = workDir.listFiles();
-                    JSONArray arr = new JSONArray();
-                    if (subFiles != null) {
-                        for (File f : subFiles) {
-                            if (isUsableProjectDir(f, workDir)) {
-                                JSONObject itm = new JSONObject();
-                                itm.put("path", f.getName() + "/");
-                                itm.put("type", "directory");
-                                arr.put(itm);
-                            }
-                        }
-                    }
-                    JSONObject resp = new JSONObject()
-                        .put("location", new JSONObject().put("directory", workPath))
-                        .put("data", arr);
-                    byte[] data = resp.toString().getBytes(StandardCharsets.UTF_8);
-                    return new WebResourceResponse("application/json", "UTF-8", 200, "OK",
-                        corsHeaders(), new ByteArrayInputStream(data));
-                } catch (Exception ignored) {}
-            }
-        }
-
         return null;
     }
 
@@ -646,13 +634,33 @@ public class MainActivity extends Activity {
         disableAndCleanServiceWorkers();
         extractIntentExtras(getIntent());
 
-        FrameLayout outer = new FrameLayout(this);
+        final FrameLayout outer = new FrameLayout(this);
         outer.setBackgroundColor(0xFF080808);
+        final boolean[] imeHiding = { false };
+        final boolean[] hasSentIme = { false };
+        final boolean[] lastImeSent = { false };
         outer.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets sys = insets.getInsets(
                     WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+                boolean rawOpen = insets.isVisible(WindowInsets.Type.ime())
+                    && insets.getInsets(WindowInsets.Type.ime()).bottom > 0;
+                if (!rawOpen) {
+                    imeHiding[0] = false;
+                }
+                final boolean imeOpen = !imeHiding[0] && rawOpen;
                 v.setPadding(sys.left, sys.top, sys.right, sys.bottom);
+                if (web != null && !isFinishing() && !isDestroyed() && (!hasSentIme[0] || lastImeSent[0] != imeOpen)) {
+                    hasSentIme[0] = true;
+                    lastImeSent[0] = imeOpen;
+                    web.post(() -> {
+                        if (web != null && !isFinishing() && !isDestroyed()) {
+                            web.evaluateJavascript(
+                                "window._ocOnImeVisibility && window._ocOnImeVisibility(" + imeOpen + ");",
+                                null);
+                        }
+                    });
+                }
                 return WindowInsets.CONSUMED;
             } else {
                 v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
@@ -660,6 +668,57 @@ public class MainActivity extends Activity {
                 return insets.consumeSystemWindowInsets();
             }
         });
+        if (Build.VERSION.SDK_INT >= 30) {
+            outer.setWindowInsetsAnimationCallback(
+                new android.view.WindowInsetsAnimation.Callback(
+                    android.view.WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                    @Override
+                    public android.view.WindowInsetsAnimation.Bounds onStart(
+                        android.view.WindowInsetsAnimation animation,
+                        android.view.WindowInsetsAnimation.Bounds bounds
+                    ) {
+                        if ((animation.getTypeMask() & WindowInsets.Type.ime()) != 0) {
+                            WindowInsets root = outer.getRootWindowInsets();
+                            boolean targetOpen = root != null && root.isVisible(WindowInsets.Type.ime());
+                            imeHiding[0] = !targetOpen;
+                            if (web != null && !isFinishing() && !isDestroyed() && lastImeSent[0] != targetOpen) {
+                                lastImeSent[0] = targetOpen;
+                                final boolean openNow = targetOpen;
+                                web.evaluateJavascript(
+                                    "window._ocOnImeVisibility && window._ocOnImeVisibility(" + openNow + ");",
+                                    null);
+                            }
+                        }
+                        return bounds;
+                    }
+
+                    @Override
+                    public WindowInsets onProgress(
+                        WindowInsets insets,
+                        java.util.List<android.view.WindowInsetsAnimation> runningAnimations
+                    ) {
+                        return insets;
+                    }
+
+                    @Override
+                    public void onEnd(android.view.WindowInsetsAnimation animation) {
+                        if ((animation.getTypeMask() & WindowInsets.Type.ime()) != 0) {
+                            imeHiding[0] = false;
+                            WindowInsets root = outer.getRootWindowInsets();
+                            final boolean openNow = root != null
+                                && root.isVisible(WindowInsets.Type.ime())
+                                && root.getInsets(WindowInsets.Type.ime()).bottom > 0;
+                            if (web != null && !isFinishing() && !isDestroyed()) {
+                                lastImeSent[0] = openNow;
+                                web.evaluateJavascript(
+                                    "window._ocOnImeVisibility && window._ocOnImeVisibility(" + openNow + ");",
+                                    null);
+                            }
+                        }
+                    }
+                }
+            );
+        }
 
         float d = getResources().getDisplayMetrics().density;
         LinearLayout mainCol = new LinearLayout(this);
@@ -740,8 +799,12 @@ public class MainActivity extends Activity {
             int darkOn = WebSettings.FORCE_DARK_ON;
             s.setForceDark(darkOn);
         }
-        if (swCleaned < BuildConfig.VERSION_CODE) {
+        String cachedRuneTag = getSharedPreferences("opencode_prefs", MODE_PRIVATE)
+            .getString("rune_web_cache_tag", "");
+        if (swCleaned < BuildConfig.VERSION_CODE || !OpenCodeService.RUNE_WEB_TAG.equals(cachedRuneTag)) {
             web.clearCache(true);
+            getSharedPreferences("opencode_prefs", MODE_PRIVATE)
+                .edit().putString("rune_web_cache_tag", OpenCodeService.RUNE_WEB_TAG).apply();
         }
         s.setUserAgentString("Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 OpenCode-Rune-Android");
@@ -1187,21 +1250,6 @@ public class MainActivity extends Activity {
     }
 
     private File findOrCreateInitialProjectDir(File workDir) {
-        File latest = null;
-        long latestMod = Long.MIN_VALUE;
-        File[] children = workDir.listFiles();
-        if (children != null) {
-            for (File child : children) {
-                if (!isUsableProjectDir(child, workDir)) continue;
-                long mod = child.lastModified();
-                if (mod >= latestMod) {
-                    latestMod = mod;
-                    latest = child;
-                }
-            }
-        }
-        if (latest != null) return latest;
-
         String defaultName = getString(R.string.default_project_dir).trim();
         if (defaultName.isEmpty()) defaultName = "initial-project";
         File initialDir = new File(workDir, defaultName);

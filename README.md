@@ -58,7 +58,7 @@ Transform your Android smartphone or tablet into a self-contained AI software en
 [ Download opencode.apk ] ➔ [ Tap Install ] ➔ [ Allow Storage ] ➔ [ Code & Compile with AI ]
 ```
 
-1. **Download `opencode.apk`** from [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (recommended for all users — standalone signed APK, currently `v5.0.5` / 621 MB — engine `2.5.1`, Rune `2f3114d`).
+1. **Download `opencode.apk`** from [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (recommended for all users — standalone signed APK, currently `v5.0.6` / 621 MB — engine `2.5.1`, Rune `2f3114d`).
 2. **Install** the APK on your Android device (**Android 7.0+ / API 24+**, **64-bit `arm64-v8a`** CPU and an up-to-date Android System WebView).
 3. **Open the app** and grant **Storage access** (plus optional **Install built apps** and **Notifications**).
 4. **You're ready!** OpenCode automatically extracts its offline runtime and **OpenCode (Rune)** client, opens directly into your last conversation (or creates an initial workspace on first launch), and adapts automatically to **English** or **Spanish**. Works out of the box with free OpenCode models as well as your own provider API keys.
@@ -67,7 +67,7 @@ Transform your Android smartphone or tablet into a self-contained AI software en
 
 ## 📦 Building from Source (Complete Reproducible Assets)
 
-GitHub enforces a strict **100 MB per-file hard limit** on Git repositories. Several pre-bundled offline binaries required for zero-network builds and on-device compilation exceed that limit (`toolchain-native.tar` 334 MB, `liboc_opencode.so` 263 MB, `gradle-cache.tar` 187 MB), so they (along with `rune-web.tar.gz`, `sdk-native.tar`, and `opencode-deps.tar.gz`) are excluded from Git tracking via [.gitignore](.gitignore) and published alongside the APK as a single checksummed archive (`opencode-build-assets-v5.0.5.tar.gz`) in [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest).
+GitHub enforces a strict **100 MB per-file hard limit** on Git repositories. Several pre-bundled offline binaries required for zero-network builds and on-device compilation exceed that limit (`toolchain-native.tar` 334 MB, `liboc_opencode.so` 263 MB, `gradle-cache.tar` 187 MB), so they (along with `rune-web.tar.gz`, `sdk-native.tar`, and `opencode-deps.tar.gz`) are excluded from Git tracking via [.gitignore](.gitignore) and published alongside the APK as a single checksummed archive (`opencode-build-assets-v5.0.6.tar.gz`) in [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest).
 
 ### Full Standalone APK Build (with All Native & Offline Assets)
 
@@ -104,6 +104,7 @@ Existing terminal/proot workflows on Android suffer from severe friction: soft k
 ### 1. ⌨️ OpenCode (Rune) Client, Keyboard & Voice Dictation
 - **Official OpenCode (Rune) Frontend**: Fullscreen Android WebView hosting the compiled **OpenCode (Rune)** client (`anomalyco/opencode-rune` `apps/web` served locally on `127.0.0.1:4097`) over the local `opencode v2.5.1` ARM64 engine (`127.0.0.1:4096`).
 - **Native Voice Dictation & Single Native Send/Stop Bar**: [mobile-enhancer.js](app/src/main/assets/mobile-enhancer.js) pairs with `AndroidBridge` for native Android speech recognition and suppresses automatic soft-keyboard popups so Rune's own large bottom rectangular `Send` / `Stop` button appears directly after dictating.
+- **New in v5.0.6 — Project Creation, Touch Keys & Unified Action Controls**: Native **New Project** creation from both the session project menu and **Home → All Projects → Add Project**; native flat dark **`+`**, **`Esc`**, **`Ctrl`** (one-shot toggle), and **`Tab`** keys while typing; unified `36×36` icon-only Mic / `↑` Send / `■` Stop slot (`Queue` + single `↑` while working) with instant keyboard-close mic swap and ghost-tap protection; multiline wrapping for unbroken strings; unobstructed user message bubbles; and automatic WebView cache refresh.
 - **Persistent Session Resume**: Automatically reopens your last active conversation across app restarts (`last_session_id` + `/api/session` fallback).
 - **Touch Ergonomics & Edge-to-Edge Polish**: Clean `WindowInsets.CONSUMED` handling for Android 15+ (no duplicate top/bottom padding), system clipboard support, and hardware back handling.
 
@@ -200,7 +201,7 @@ Build, compile, sign, install, and visually inspect native Android apps without 
 └── THIRD_PARTY_NOTICES.md          # Complete attribution & licenses for bundled upstream software
 ```
 
-*\* Large binaries marked with `*` are hosted in [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (`opencode-build-assets-v5.0.5.tar.gz`) and restored automatically by `./scripts/fetch-assets.sh`.*
+*\* Large binaries marked with `*` are hosted in [GitHub Releases](https://github.com/Zar-Manah/opencode-android-apk/releases/latest) (`opencode-build-assets-v5.0.6.tar.gz`) and restored automatically by `./scripts/fetch-assets.sh`.*
 
 ---
 

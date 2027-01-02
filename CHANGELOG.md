@@ -2,6 +2,20 @@
 
 All notable changes to this unofficial Android port (`Zar-Manah/opencode-android-apk`) are documented in this file.
 
+## [5.0.6] - 2027-01-02
+
+### Added
+- **Native New Project Creation**: Added a native **New Project** entry inside the session project menu and fixed **Home → All Projects → Add Project** on Web/Android (`POST /api/experimental/fs/write` + project open flow), with improved directory validation and `last_session_id` persistence in `MainActivity.createProject()`.
+- **Touch Keyboard Control Keys**: Replaced the `/`, `@`, and `!` touch bar symbols with native flat dark **`+`**, **`Esc`**, **`Ctrl`** (one-shot sticky toggle), and **`Tab`** keys shown strictly while the composer/keyboard is focused.
+
+### Changed
+- **Unified Action Button Aesthetics & Ergonomics**: Aligned the Mic, **`↑`** (Send), and **`■`** (Stop) buttons to the exact same `36×36` rounded-square (`10 px` radius) dark bordered slot and icon-only style, swapping cleanly with zero overlap. While working and typing with the keyboard open, shows **`Queue`** alongside a single **`↑`** button.
+- **Instant Mic Reappearance & Ghost-Tap Protection**: Switched keyboard visibility detection to `WindowInsetsAnimation.Callback` (`onStart`/`onEnd`), fixed localized prompt `textarea` blur/`focusout` handling in `mobile-enhancer.js`, added `requestAnimationFrame` slot position tracking, and blocked accidental ghost clicks from `Stop` taps from launching voice dictation.
+- **Composer Wrapping & User Bubble Readability**: Added `wrap_anywhere()` on the prompt editor so unbroken long strings wrap onto multiple lines cleanly, kept the effort picker intact alongside `clip_x()` on the model badge so it never overlaps its chevron, and reserved gutter space beside the user message options chevron so messages are never clipped or faded.
+
+### Fixed
+- **Stale WebView Cache Hangs**: Switched Rune local asset responses to `Cache-Control: no-store` and tied WebView cache clearing to `RUNE_WEB_TAG` in `MainActivity` / `OpenCodeService`, and removed the `/api/fs/list` interception hijack so project browsing works natively.
+
 ## [5.0.5] - 2026-12-15
 
 ### Added
